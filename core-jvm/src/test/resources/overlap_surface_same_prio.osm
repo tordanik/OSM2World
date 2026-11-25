@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='48.5736223' minlon='13.4505160' maxlat='48.5742890' maxlon='13.4515178' />
+  <node id='-109426' action='modify' lat='48.57400287017' lon='13.45124627079' />
+  <node id='-109427' action='modify' lat='48.5738031964' lon='13.4511687893' />
+  <node id='-109428' action='modify' lat='48.57390842926' lon='13.45082011343' />
+  <node id='-109429' action='modify' lat='48.57410810127' lon='13.45111985234' />
+  <node id='-109430' action='modify' lat='48.57390708013' lon='13.45107907153' />
+  <node id='-109431' action='modify' lat='48.57400691623' lon='13.45078748879' />
+  <way id='-118726' action='modify'>
+    <nd ref='-109426' />
+    <nd ref='-109427' />
+    <nd ref='-109428' />
+    <nd ref='-109426' />
+    <tag k='area' v='yes' />
+    <tag k='surface' v='gravel' />
+  </way>
+  <way id='-118729' action='modify'>
+    <nd ref='-109429' />
+    <nd ref='-109430' />
+    <nd ref='-109431' />
+    <nd ref='-109429' />
+    <tag k='area' v='yes' />
+    <tag k='surface' v='sand' />
+  </way>
+</osm>

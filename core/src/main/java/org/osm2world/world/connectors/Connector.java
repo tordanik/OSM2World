@@ -1,10 +1,13 @@
 package org.osm2world.world.connectors;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
+import org.locationtech.jts.geom.PrecisionModel;
 import org.osm2world.map_elevation.creation.EleCalculator;
 import org.osm2world.math.Vector3D;
 import org.osm2world.math.VectorXYZ;
@@ -24,6 +27,13 @@ import org.osm2world.world.data.WorldObject;
 public class Connector {
 
 	/**
+	 * the precision used when comparing positions in {@link #connectsTo(Connector)}: coordinates are rounded to 1 mm.
+	 * Geometry which is rounded to this precision model (such as the footprints of surface claims)
+	 * therefore connects to connectors at the unrounded positions it was derived from.
+	 */
+	public static final PrecisionModel POSITION_PRECISION = new PrecisionModel(1000);
+
+	/**
 	 * Parameters for connectors which try to attach to an {@link AttachmentSurface}.
 	 * This mechanism is used for many possible connections, such as traffic signs or waste baskets attaching to a pole,
 	 * parking lots or roads attaching to a roof, furniture attaching to indoor floors, and many others.
@@ -34,16 +44,28 @@ public class Connector {
 	 * distance apart), and sometimes not (e.g. with indoor mapping, where connectors are only used to find the
 	 * desired floor, i.e. vertical elevation).
 	 * @param preferredHeight  preferred height above the surface's {@link AttachmentSurface#getBaseEleAt(VectorXZ)}
+	 * @param requiredSurface  if not null, the connector only attaches to this surface.
 	 */
 	public record AttachmentProperties(
 			List<String> compatibleSurfaceTypes,
 			double preferredHeight,
 			boolean changeXZ,
-			Predicate<VectorXYZ> isAcceptableNormal
+			Predicate<VectorXYZ> isAcceptableNormal,
+			@Nullable AttachmentSurface requiredSurface
 	) {
 
 		public AttachmentProperties(List<String> compatibleSurfaceTypes, double preferredHeight, boolean changeXZ) {
 			this(compatibleSurfaceTypes, preferredHeight, changeXZ, (v -> true));
+		}
+
+		public AttachmentProperties(List<String> compatibleSurfaceTypes, double preferredHeight, boolean changeXZ,
+				Predicate<VectorXYZ> isAcceptableNormal) {
+			this(compatibleSurfaceTypes, preferredHeight, changeXZ, isAcceptableNormal, null);
+		}
+
+		/** properties for a connector which attaches to a specific surface without moving horizontally */
+		public static AttachmentProperties forSurface(String surfaceType, AttachmentSurface surface) {
+			return new AttachmentProperties(List.of(surfaceType), 0, false, (v -> true), surface);
 		}
 
 		/** default value for {@link #maxDistanceXZ()} */
@@ -80,8 +102,15 @@ public class Connector {
 	/** the object that has created this connector */
 	public final @Nullable WorldObject object;
 
-	/** TODO document - MapNode or Intersection object, for example */
-	public final Object reference;
+	/**
+	 * objects identifying what this connector belongs to, such as a MapNode or a surface.
+	 * Connectors at the same position connect if they share at least one reference, see {@link #connectsTo(Connector)}.
+	 * Contains no nulls or duplicates (by identity), may be empty.
+	 */
+	public final List<Object> references;
+
+	/** {@link #pos} rounded to {@link #POSITION_PRECISION}, used to decide whether connectors are at the same position */
+	public final VectorXZ roundedPos;
 
 	/** the current position of this connector, which is changed from {@link #originalPos} by various calculations */
 	private VectorXYZ posXYZ;
@@ -95,32 +124,46 @@ public class Connector {
 	/**
 	 * creates a connector at the given coordinates.
 	 * @param pos          final value for {@link #pos}; != null
-	 * @param reference    final value for {@link #reference}; may be null
+	 * @param reference    the only element of {@link #references}; null for none
 	 * @param groundState  final value for {@link #groundState}
 	 */
 	public Connector(VectorXZ pos, @Nullable Object reference, GroundState groundState) {
-		assert pos != null;
-		this.pos = pos;
-		this.originalPos = pos.xyz(0);
-		this.posXYZ = originalPos;
-		this.reference = reference;
-		this.groundState = groundState;
-		this.attachmentProperties = null;
-		this.object = null;
+		this(pos, reference, groundState, null, null);
 	}
 
 	/**
 	 * creates a connector with attachment information.
+	 * @param reference  the only element of {@link #references}; null for none
 	 */
 	public Connector(Vector3D originalPos, @Nullable Object reference, GroundState groundState,
 			@Nullable AttachmentProperties attachmentProperties, @Nullable WorldObject object) {
+		this(originalPos, reference == null ? List.of() : List.of(reference), groundState,
+				attachmentProperties, object);
+	}
+
+	/**
+	 * creates a connector with any number of references.
+	 * @param references  the {@link #references}; nulls and duplicates are ignored
+	 */
+	public static Connector withReferences(Vector3D originalPos, Collection<?> references, GroundState groundState,
+			@Nullable AttachmentProperties attachmentProperties, @Nullable WorldObject object) {
+		return new Connector(originalPos, references, groundState, attachmentProperties, object);
+	}
+
+	/**
+	 * private so that a null reference passed to the public constructors can't select this overload,
+	 * use {@link #withReferences(Vector3D, Collection, GroundState, AttachmentProperties, WorldObject)} instead
+	 */
+	private Connector(Vector3D originalPos, Collection<?> references, GroundState groundState,
+			@Nullable AttachmentProperties attachmentProperties, @Nullable WorldObject object) {
 		this.pos = originalPos.xz();
+		this.roundedPos = roundPos(pos);
 		this.originalPos = originalPos instanceof VectorXYZ vXYZ ? vXYZ : originalPos.xz().xyz(0);
 		this.posXYZ = this.originalPos;
 		this.groundState = groundState;
 		this.attachmentProperties = attachmentProperties;
 		this.object = object;
-		this.reference = reference;
+		this.references = distinctNonNull(references);
 	}
 
 	/**
@@ -194,20 +237,47 @@ public class Connector {
 		return attachedSurfaceNormal;
 	}
 
+	/** returns whether {@link #references} contains the object (compared by identity) */
+	public boolean hasReference(Object reference) {
+		for (Object r : references) {
+			if (r == reference) return true;
+		}
+		return false;
+	}
+
 	/**
 	 * returns true if this connector is to be joined with the other one.
-	 * This is the case if both are at the same position and have the same (non-null) {@link #reference}.
+	 * This is the case if both are at the same position (rounded to {@link #POSITION_PRECISION})
+	 * and share at least one of their {@link #references}.
 	 * Attachment through {@link #attachmentProperties} is a separate mechanism which disables this type of connection.
 	 */
 	public boolean connectsTo(Connector other) {
-		return pos.equals(other.pos)
+		return roundedPos.equals(other.roundedPos)
 				&& !isAttached() && !other.isAttached()
-				&& reference != null && reference == other.reference;
+				&& references.stream().anyMatch(other::hasReference);
 	}
 
 	@Override
 	public String toString() {
-		return String.format("(%s, %s, %s, %s)", originalPos, reference, groundState, attachmentProperties);
+		return String.format("(%s, %s, %s, %s)", originalPos, references, groundState, attachmentProperties);
+	}
+
+	/** rounds a position to {@link #POSITION_PRECISION} */
+	public static VectorXZ roundPos(VectorXZ pos) {
+		return new VectorXZ(POSITION_PRECISION.makePrecise(pos.x), POSITION_PRECISION.makePrecise(pos.z));
+	}
+
+	private static List<Object> distinctNonNull(Collection<?> references) {
+		if (references.size() == 1 && references.iterator().next() != null) {
+			return List.of(references.iterator().next());
+		}
+		List<Object> result = new ArrayList<>(references.size());
+		for (Object r : references) {
+			if (r != null && result.stream().noneMatch(it -> it == r)) {
+				result.add(r);
+			}
+		}
+		return List.copyOf(result);
 	}
 
 }

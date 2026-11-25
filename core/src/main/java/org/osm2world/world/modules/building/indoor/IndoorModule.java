@@ -52,6 +52,11 @@ public class IndoorModule extends AbstractModule {
 		private final Connector topConnector;
 		private final Connector bottomConnector;
 
+		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return false; // uses its own connectors
+		}
+
 		public Elevator(MapArea area){
 			super(area);
 

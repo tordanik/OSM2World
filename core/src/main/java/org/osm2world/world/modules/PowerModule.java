@@ -799,6 +799,11 @@ public final class PowerModule extends AbstractModule {
 		/** connectors for every point in of the {@link #panelRows} */
 		private final ConnectorGroup connectors = new ConnectorGroup();
 
+		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return false; // uses its own connectors
+		}
+
 		protected PhotovoltaicPlant(MapArea area) {
 
 			super(area);
@@ -954,6 +959,11 @@ public final class PowerModule extends AbstractModule {
 		private static final double DISTANCE_FROM_ROOF = 0.05;
 
 		private final Connector connector;
+
+		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return false; // uses its own connectors
+		}
 
 		public RooftopSolarPanels(MapArea area) {
 

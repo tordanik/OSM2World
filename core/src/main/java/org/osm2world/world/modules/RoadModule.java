@@ -11,17 +11,19 @@ import static java.util.stream.Collectors.toList;
 import static org.osm2world.map_elevation.creation.EleConstraintEnforcer.ConstraintType.MAX;
 import static org.osm2world.map_elevation.creation.EleConstraintEnforcer.ConstraintType.MIN;
 import static org.osm2world.math.VectorXYZ.Y_UNIT;
-import static org.osm2world.math.VectorXYZ.addYList;
-import static org.osm2world.math.algorithms.GeometryUtil.*;
+import static org.osm2world.math.algorithms.GeometryUtil.interpolateEleOfPolyline;
+import static org.osm2world.math.algorithms.GeometryUtil.interpolateElevation;
 import static org.osm2world.scene.color.ColorNameDefinitions.CSS_COLORS;
 import static org.osm2world.scene.material.DefaultMaterials.*;
 import static org.osm2world.scene.mesh.LevelOfDetail.*;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.*;
+import static org.osm2world.scene.texcoord.TexCoordUtil.texCoordLists;
+import static org.osm2world.util.ListUtil.getFirst;
+import static org.osm2world.util.ListUtil.getLast;
 import static org.osm2world.util.ValueParseUtil.ValueConstraint.POSITIVE;
 import static org.osm2world.util.ValueParseUtil.*;
 import static org.osm2world.world.data.ProceduralWorldObject.Target;
-import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createLineBetween;
-import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createTriangleStripBetween;
+import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.*;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.*;
 
 import java.util.*;
@@ -36,15 +38,16 @@ import org.osm2world.map_data.data.*;
 import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
-import org.osm2world.math.algorithms.TriangulationUtil;
+import org.osm2world.math.algorithms.TriangleSurfaceUtil;
 import org.osm2world.math.shapes.*;
 import org.osm2world.scene.material.*;
-import org.osm2world.scene.mesh.Mesh;
 import org.osm2world.scene.texcoord.StripCoordinates;
+import org.osm2world.scene.texcoord.StripPositionTexCoordFunction;
 import org.osm2world.scene.texcoord.TexCoordFunction;
 import org.osm2world.style.Style;
 import org.osm2world.util.enums.LeftRight;
 import org.osm2world.util.enums.UpDown;
+import org.osm2world.util.exception.InvalidGeometryException;
 import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.GroundState;
 import org.osm2world.world.data.ProceduralWorldObject;
@@ -53,6 +56,7 @@ import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
 import org.osm2world.world.network.JunctionNodeWorldObject;
 import org.osm2world.world.network.NetworkAreaWorldObject;
 import org.osm2world.world.network.VisibleConnectorNodeWorldObject;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 import gnu.trove.map.TObjectIntMap;
 import gnu.trove.map.hash.TObjectIntHashMap;
@@ -592,10 +596,15 @@ public class RoadModule extends ConfigurableWorldModule {
 		}
 
 		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
+		}
+
+		@Override
 		public void buildMeshesAndModels(Target target) {
 
 			Material material = getSurfaceForNode(node).get(config);
-			List<TriangleXYZ> triangles = super.getTriangulation();
+			List<TriangleXYZ> triangles = usesSurfaceTriangulation() ? getSurfaceTriangles() : super.getTriangulation();
 
 			target.setCurrentLodRange(LOD0, LOD4);
 
@@ -636,6 +645,11 @@ public class RoadModule extends ConfigurableWorldModule {
 		}
 
 		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
+		}
+
+		@Override
 		public double getLength() {
 
 			// length is at most a third of the shorter road segment's length
@@ -671,7 +685,7 @@ public class RoadModule extends ConfigurableWorldModule {
 
 			Material material = getSurfaceForNode(node).get(config);
 
-			List<TriangleXYZ> trianglesXYZ = getTriangulation();
+			List<TriangleXYZ> trianglesXYZ = usesSurfaceTriangulation() ? getSurfaceTriangles() : getTriangulation();
 
 			target.drawTriangles(material, trianglesXYZ, GLOBAL_X_Z);
 
@@ -693,6 +707,11 @@ public class RoadModule extends ConfigurableWorldModule {
 		}
 
 		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
+		}
+
+		@Override
 		public double getLength() {
 			return parseWidth(node.getTags(), CROSSING_WIDTH);
 		}
@@ -700,7 +719,7 @@ public class RoadModule extends ConfigurableWorldModule {
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
-			Function<VectorXZ, VectorXYZ> eleFunction = getConnectors()::getPosXYZ;
+			Function<VectorXZ, VectorXYZ> eleFunction = this::getPosXYZ;
 
 			VectorXYZ startLeft = eleFunction.apply(startPos.subtract(cutVector.mult(0.5 * startWidth)));
 			VectorXYZ startRight = eleFunction.apply(startPos.add(cutVector.mult(0.5 * startWidth)));
@@ -720,9 +739,15 @@ public class RoadModule extends ConfigurableWorldModule {
 
 			/* draw crossing */
 
-			List<VectorXYZ> vs = asList(endLeft, startLeft, endRight, startRight);
-
-			target.drawTriangleStrip(surface, vs, GLOBAL_X_Z);
+			if (usesSurfaceTriangulation()) {
+				// the crossing is a strip from the end to the start of the connector, as in the else branch
+				List<TriangleXYZ> triangles = getSurfaceTriangles();
+				target.drawTriangles(surface, triangles, new StripPositionTexCoordFunction(
+						List.of(endLeft.xz(), endRight.xz()), List.of(startLeft.xz(), startRight.xz())));
+			} else {
+				List<VectorXYZ> vs = asList(endLeft, startLeft, endRight, startRight);
+				target.drawTriangleStrip(surface, vs, STRIP_FIT_HEIGHT);
+			}
 
 			/* draw lane connections */
 
@@ -785,6 +810,12 @@ public class RoadModule extends ConfigurableWorldModule {
 		final public VectorXZ startCoord, endCoord;
 
 		final private boolean steps;
+
+		/** cached result of {@link #getSurfaceClaims()} */
+		private @Nullable List<SurfaceClaim> surfaceClaims = null;
+
+		/** the claims for the lanes, empty if the road claims its entire outline instead */
+		private Map<Lane, SurfaceClaim> laneClaims = Map.of();
 
 		public Road(MapWaySegment segment, O2WConfig config) {
 
@@ -1323,6 +1354,80 @@ public class RoadModule extends ConfigurableWorldModule {
 			return laneLayout;
 		}
 
+		/**
+		 * returns one claim for each lane so the borders between lanes are part of the surface's partition.
+		 * Steps and roads without lanes claim their entire outline.
+		 */
+		@Override
+		public List<SurfaceClaim> getSurfaceClaims() {
+			if (surfaceClaims == null) {
+				List<SurfaceClaim> laneClaims = createLaneClaims();
+				surfaceClaims = laneClaims != null ? laneClaims : SurfaceClaim.createDefaultClaims(this);
+			}
+			return surfaceClaims;
+		}
+
+		/**
+		 * returns a line between the road's left and right outline in the XZ plane
+		 *
+		 * @param relativePosition  0 for the left outline, 1 for the right outline
+		 */
+		private List<VectorXZ> lineBetweenOutlines(double relativePosition) {
+			return createLineBetweenXZ(getOutlineXZ(false), getOutlineXZ(true), relativePosition);
+		}
+
+		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
+		}
+
+		private List<TriangleXYZ> getLaneTriangles(Lane lane) {
+			SurfaceClaim claim = laneClaims.get(lane);
+			return claim != null ? claim.getTriangulationXYZ() : List.of();
+		}
+
+		/** creates the claims for {@link #getSurfaceClaims()}, null if the road's outline should be claimed instead */
+		private @Nullable List<SurfaceClaim> createLaneClaims() {
+
+			if (steps || laneLayout == null || getRawFootprint().isEmpty()) return null;
+
+			List<String> surfaceTypes = SurfaceClaim.defaultSurfaceTypes(this);
+			if (surfaceTypes.isEmpty()) return List.of();
+
+			boolean hasConnectors = claimsHaveConnectors(surfaceTypes);
+			List<Object> references = hasConnectors ? getClaimReferences() : List.of();
+
+			List<VectorXZ> leftOutline = getOutlineXZ(false);
+
+			Map<Lane, SurfaceClaim> result = new LinkedHashMap<>();
+
+			for (Lane lane : laneLayout.getLanesLeftToRight()) {
+
+				if (lane.getRelativePositionRight() - lane.getRelativePositionLeft() <= 0) continue;
+
+				List<VectorXZ> loop = new ArrayList<>(leftOutline.size() * 2 + 1);
+				List<VectorXZ> rightBorder = new ArrayList<>(lineBetweenOutlines(lane.getRelativePositionRight()));
+				Collections.reverse(rightBorder);
+				loop.addAll(lineBetweenOutlines(lane.getRelativePositionLeft()));
+				loop.addAll(rightBorder);
+				loop.add(loop.get(0));
+
+				try {
+					SimplePolygonXZ polygon = new SimplePolygonXZ(loop).makeCounterclockwise();
+					result.put(lane, new SurfaceClaim(this, polygon, getOverlapPriority(), surfaceTypes,
+							hasConnectors, references));
+				} catch (InvalidGeometryException e) {
+					// claim the entire outline rather than leaving out a lane
+					return null;
+				}
+
+			}
+
+			laneClaims = Collections.unmodifiableMap(result);
+			return List.copyOf(laneClaims.values());
+
+		}
+
 		@Override
 		public Collection<PolygonShapeXZ> getRawFootprint() {
 			if (isBroken() || getOutlinePolygonXZ() == null) {
@@ -1526,41 +1631,57 @@ public class RoadModule extends ConfigurableWorldModule {
 
 			/* draw lanes themselves */
 
-			for (Lane lane : lanesLeftToRight) {
-				lane.renderTo(target, config);
+			if (usesSurfaceTriangulation()) {
+
+				laneClaims.forEach((lane, claim) -> lane.renderTo(target, claim.getTriangulationXYZ(), config));
+
+			} else if (!isBroken()) {
+
+				List<VectorXYZ> leftOutline = getOutline(false);
+				List<VectorXYZ> rightOutline = getOutline(true);
+
+				for (Lane lane : lanesLeftToRight) {
+					lane.renderTo(target, triangulateBetween(
+							createLineBetween(leftOutline, rightOutline, lane.getRelativePositionLeft()),
+							createLineBetween(leftOutline, rightOutline, lane.getRelativePositionRight())),
+							config);
+				}
+
 			}
 
 			/* close height gaps at left and right border of the road */
 
-			Lane firstLane = lanesLeftToRight.get(0);
-			Lane lastLane = lanesLeftToRight.get(lanesLeftToRight.size() - 1);
+			Lane firstLane = getFirst(lanesLeftToRight);
+			Lane lastLane = getLast(lanesLeftToRight);
 
 			if (firstLane.getHeightAboveRoad() > 0) {
-
+				List<VectorXYZ> outline;
+				if (usesSurfaceTriangulation()) {
+					outline = TriangleSurfaceUtil.drape(getLaneTriangles(firstLane), getOutlineXZ(false));
+				} else {
+					outline = getOutline(false);
+				}
 				List<VectorXYZ> vs = createTriangleStripBetween(
-						getOutline(false),
-						addYList(getOutline(false), firstLane.getHeightAboveRoad()));
-
+						outline, VectorXYZ.addYList(outline, firstLane.getHeightAboveRoad()));
 				target.drawTriangleStrip(getSurface(), vs, STRIP_WALL);
-
 			}
 
 			if (lastLane.getHeightAboveRoad() > 0) {
-
+				List<VectorXYZ> outline;
+				if (usesSurfaceTriangulation()) {
+					outline = TriangleSurfaceUtil.drape(getLaneTriangles(lastLane), getOutlineXZ(true));
+				} else {
+					outline = getOutline(true);
+                }
 				List<VectorXYZ> vs = createTriangleStripBetween(
-						addYList(getOutline(true), lastLane.getHeightAboveRoad()),
-						getOutline(true));
-
+						VectorXYZ.addYList(outline, lastLane.getHeightAboveRoad()), outline);
 				target.drawTriangleStrip(getSurface(), vs, STRIP_WALL);
-
 			}
 
 		}
 
 		@Override
 		public void buildMeshesAndModels(Target target) {
-
-			List<Mesh> result = new ArrayList<>();
 
 			/* handrails */
 
@@ -1576,6 +1697,8 @@ public class RoadModule extends ConfigurableWorldModule {
 
 			/* high LOD lanes */
 
+			boolean onSurface = usesSurfaceTriangulation();
+
 			target.setCurrentLodRange(multipleLod ? LOD2 : LOD0, LOD4);
 			if (steps) {
 				renderStepsTo(target);
@@ -1586,8 +1709,13 @@ public class RoadModule extends ConfigurableWorldModule {
 			if (multipleLod) { /* low LOD */
 
 				target.setCurrentLodRange(LOD0, LOD1);
-				VEHICLE_LANE.render(target, RoadPart.RIGHT, true,
-						this.tags, TagSet.of(), getOutline(false), getOutline(true), config);
+
+				List<TriangleXYZ> triangles = onSurface
+						? laneClaims.values().stream().flatMap(c -> c.getTriangulationXYZ().stream()).toList()
+						: triangulateBetween(getOutline(false), getOutline(true));
+
+				VEHICLE_LANE.renderUndivided(target, RoadPart.RIGHT, true, this.tags, TagSet.of(),
+						triangles, getOutlineXZ(false), getOutlineXZ(true), config);
 
 			}
 
@@ -1746,12 +1874,6 @@ public class RoadModule extends ConfigurableWorldModule {
 
 		}
 
-		/**
-		 * calculates and sets all lane attributes
-		 * that are not known during lane creation
-		 */
-
-
 	}
 
 	/**
@@ -1824,6 +1946,18 @@ public class RoadModule extends ConfigurableWorldModule {
 			return relativeWidth;
 		}
 
+		/** position of the lane's left border relative to the road's width (0 = left, 1 = right outline) */
+		public double getRelativePositionLeft() {
+			assert phase > 1;
+			return relativePositionLeft;
+		}
+
+		/** position of the lane's right border relative to the road's width (0 = left, 1 = right outline) */
+		public double getRelativePositionRight() {
+			assert phase > 1;
+			return relativePositionRight;
+		}
+
 		public double getHeightAboveRoad() {
 			assert phase > 0;
 			return heightAboveRoad;
@@ -1851,24 +1985,19 @@ public class RoadModule extends ConfigurableWorldModule {
 
 		}
 
-		public void renderTo(Target target, O2WConfig config) {
+		/**
+		 * renders this lane
+		 *
+		 * @param triangles  the triangles of the lane, at the elevation of the road
+		 */
+		public void renderTo(Target target, List<TriangleXYZ> triangles, O2WConfig config) {
 
 			assert phase > 1;
 
-			if (road.isBroken()) return;
-
-			List<VectorXYZ> leftLaneBorder = createLineBetween(
-					road.getOutline(false), road.getOutline(true),
-					(float)relativePositionLeft);
-			leftLaneBorder = addYList(leftLaneBorder, getHeightAboveRoad());
-
-			List<VectorXYZ> rightLaneBorder = createLineBetween(
-					road.getOutline(false), road.getOutline(true),
-					(float)relativePositionRight);
-			rightLaneBorder = addYList(rightLaneBorder, getHeightAboveRoad());
-
-			type.render(target, roadPart, road.rightHandTraffic,
-					road.tags, laneTags, leftLaneBorder, rightLaneBorder, config);
+			type.render(target, roadPart, road.rightHandTraffic, road.tags, laneTags,
+					triangles, getHeightAboveRoad(),
+					road.lineBetweenOutlines(relativePositionLeft),
+					road.lineBetweenOutlines(relativePositionRight), config);
 
 		}
 
@@ -1929,8 +2058,23 @@ public class RoadModule extends ConfigurableWorldModule {
 
 		public void renderTo(Target target, O2WConfig config) {
 
-			type.render(target, roadPart, rightHandTraffic,
-					roadTags, laneTags, leftBorder, rightBorder, config);
+			/* repeat single-point borders to get the same number of points on both sides */
+
+			int size = max(leftBorder.size(), rightBorder.size());
+			if (size < 2) return;
+
+			List<VectorXYZ> left = leftBorder.size() == 1 ? nCopies(size, leftBorder.get(0)) : leftBorder;
+			List<VectorXYZ> right = rightBorder.size() == 1 ? nCopies(size, rightBorder.get(0)) : rightBorder;
+
+			List<VectorXZ> leftXZ = left.stream().map(VectorXYZ::xz).toList();
+			List<VectorXZ> rightXZ = right.stream().map(VectorXYZ::xz).toList();
+
+			/* render the connection */
+
+			type.render(target, roadPart, rightHandTraffic, roadTags, laneTags,
+					triangulateBetween(left, right),
+					0, // the height above the road is already part of the borders' elevation
+					leftXZ, rightXZ, config);
 
 		}
 
@@ -1956,11 +2100,19 @@ public class RoadModule extends ConfigurableWorldModule {
 
 		}
 
+		/**
+		 * renders a lane, based on a triangulation of that lane.
+		 * The triangles can come from a {@link SurfaceClaim} or some other calculation.
+		 *
+		 * @param triangles        the triangles of the lane, at the elevation of the road
+		 * @param heightAboveRoad  the lane's height above the road, see {@link Lane#getHeightAboveRoad()}
+		 * @param leftLaneBorder   the left border of the lane in the XZ plane
+		 * @param rightLaneBorder  the right border of the lane in the XZ plane
+		 */
 		public abstract void render(Target target, RoadPart roadPart,
-				boolean rightHandTraffic,
-				TagSet roadTags, TagSet laneTags,
-				List<VectorXYZ> leftLaneBorder,
-				List<VectorXYZ> rightLaneBorder,
+				boolean rightHandTraffic, TagSet roadTags, TagSet laneTags,
+				List<TriangleXYZ> triangles, double heightAboveRoad,
+				List<VectorXZ> leftLaneBorder, List<VectorXZ> rightLaneBorder,
 				O2WConfig config);
 
 		public abstract Double getAbsoluteWidth(
@@ -1976,7 +2128,30 @@ public class RoadModule extends ConfigurableWorldModule {
 
 	}
 
+	private static boolean hasLength(List<VectorXZ> line) {
+		double length = 0;
+		for (int i = 0; i + 1 < line.size(); i++) {
+			length += line.get(i).distanceTo(line.get(i + 1));
+		}
+		return length >= 0.01;
+	}
+
+	/** returns whether the area between two borders has a length on both sides, and a width at both ends */
+	private static boolean isStrip(List<VectorXZ> left, List<VectorXZ> right) {
+		return hasLength(left) && hasLength(right)
+				&& getFirst(left).distanceTo(getFirst(right)) >= 0.01
+				&& getLast(left).distanceTo(getLast(right)) >= 0.01;
+	}
+
+	/** returns a function for texture coordinates along a strip, with a fallback for borders which don't form one */
+	private static TexCoordFunction stripTexCoordFunction(List<VectorXZ> left, List<VectorXZ> right) {
+		return isStrip(left, right) ? new StripPositionTexCoordFunction(left, right) : GLOBAL_X_Z;
+	}
+
 	abstract static class FlatTexturedLane extends LaneType {
+
+		/** start and end of the middle part of lanes with a different surface in the middle, relative to lane width */
+		private static final double MIDDLE_START = 0.3, MIDDLE_END = 0.7;
 
 		private FlatTexturedLane(String typeName,
 				boolean isConnectableAtCrossings,
@@ -1988,91 +2163,77 @@ public class RoadModule extends ConfigurableWorldModule {
 
 		@Override
 		public void render(Target target, RoadPart roadPart,
-				boolean rightHandTraffic,
-				TagSet roadTags, TagSet laneTags,
-				List<VectorXYZ> leftLaneBorder,
-				List<VectorXYZ> rightLaneBorder, O2WConfig config) {
+				boolean rightHandTraffic, TagSet roadTags, TagSet laneTags,
+				List<TriangleXYZ> triangles, double heightAboveRoad,
+				List<VectorXZ> leftLaneBorder, List<VectorXZ> rightLaneBorder,
+				O2WConfig config) {
+
+			if (triangles.isEmpty()) return;
+
+			triangles = TriangleXYZ.addYList(triangles, heightAboveRoad);
 
 			Material surface = getSurface(roadTags, laneTags, config);
-			Material surfaceMiddle = getSurfaceMiddle(roadTags, laneTags, config);
+			@Nullable Material surfaceMiddle = getSurfaceMiddle(roadTags, laneTags, config);
 
-			boolean outlinesShareStart = leftLaneBorder.get(0).distanceToXZ(rightLaneBorder.get(0)) < 0.01;
-			boolean outlinesShareEnd = leftLaneBorder.get(leftLaneBorder.size() - 1).distanceToXZ(
-					rightLaneBorder.get(rightLaneBorder.size() - 1)) < 0.01;
+			if (surfaceMiddle == null || surfaceMiddle.equals(surface) || !isStrip(leftLaneBorder, rightLaneBorder)) {
 
-			boolean stripPossible = leftLaneBorder.size() == rightLaneBorder.size()
-					&& !outlinesShareStart && !outlinesShareEnd;
-
-			if (stripPossible) {
-
-				/* draw lane triangle strips */
-
-				if (surfaceMiddle == null || surfaceMiddle.equals(surface)) {
-
-					List<VectorXYZ> vs = createTriangleStripBetween(
-							leftLaneBorder, rightLaneBorder);
-
-					boolean mirrorLeftRight = laneTags.containsKey("turn")
-							&& laneTags.getValue("turn").contains("left");
-
-
-					if (!roadTags.contains("highway", "motorway")) {
-
-						// add turn arrows only if the lane section is long enough (rough rule of thumb)
-						double length = leftLaneBorder.get(0).distanceToXZ(leftLaneBorder.get(leftLaneBorder.size() - 1));
-						if (length > 4.0) {
-							surface = addTurnArrows(surface, laneTags, config.mapStyle());
-						}
-
-					}
-
-					List<VectorXZ> leftLaneBorderXZ = leftLaneBorder.stream().map(VectorXYZ::xz).toList();
-					List<VectorXZ> rightLaneBorderXZ = rightLaneBorder.stream().map(VectorXYZ::xz).toList();
-
-					target.drawTriangleStrip(surface, vs,
-							new ArrowTexCoordFunction(new StripCoordinates(leftLaneBorderXZ, rightLaneBorderXZ), roadPart, rightHandTraffic, mirrorLeftRight));
-
-				} else {
-
-					List<VectorXYZ> leftMiddleBorder =
-							createLineBetween(leftLaneBorder, rightLaneBorder, 0.3f);
-					List<VectorXYZ> rightMiddleBorder =
-							createLineBetween(leftLaneBorder, rightLaneBorder, 0.7f);
-
-					List<VectorXYZ> vsLeft = createTriangleStripBetween(
-							leftLaneBorder, leftMiddleBorder);
-					List<VectorXYZ> vsMiddle = createTriangleStripBetween(
-							leftMiddleBorder, rightMiddleBorder);
-					List<VectorXYZ> vsRight = createTriangleStripBetween(
-							rightMiddleBorder, rightLaneBorder);
-
-					target.drawTriangleStrip(surface, vsLeft, GLOBAL_X_Z);
-					target.drawTriangleStrip(surfaceMiddle, vsMiddle, GLOBAL_X_Z);
-					target.drawTriangleStrip(surface, vsRight, GLOBAL_X_Z);
-
-				}
+				renderUndivided(target, roadPart, rightHandTraffic, roadTags, laneTags,
+						triangles, leftLaneBorder, rightLaneBorder, config);
 
 			} else {
 
-				/* draw a triangulated surface */
+				/* divide the lane into three parts.
+				 * The dividing lines are straight, even if the lane's borders have slight bends. */
 
-				List<VectorXYZ> outline = new ArrayList<>(leftLaneBorder);
+				List<VectorXZ> middleLeft = createLineBetweenXZ(leftLaneBorder, rightLaneBorder, MIDDLE_START);
+				List<VectorXZ> middleRight = createLineBetweenXZ(leftLaneBorder, rightLaneBorder, MIDDLE_END);
 
-				if (!outlinesShareEnd) {
-					outline.add(rightLaneBorder.get(rightLaneBorder.size() - 1));
+				var split1 = TriangleSurfaceUtil.split(triangles,
+						new LineXZ(getFirst(middleLeft), getLast(middleLeft)));
+				var split2 = TriangleSurfaceUtil.split(split1.right(),
+						new LineXZ(getFirst(middleRight), getLast(middleRight)));
+
+				target.drawTriangles(surface, split1.left(), stripTexCoordFunction(leftLaneBorder, middleLeft));
+				target.drawTriangles(surfaceMiddle, split2.left(), stripTexCoordFunction(middleLeft, middleRight));
+				target.drawTriangles(surface, split2.right(), stripTexCoordFunction(middleRight, rightLaneBorder));
+
+			}
+
+		}
+
+		/**
+		 * renders the lane without dividing it into parts, even if there are tags such as surface:middle.
+		 * Unlike for {@link #render}, the triangles need to include the lane's height above the road.
+		 */
+		void renderUndivided(Target target, RoadPart roadPart,
+				boolean rightHandTraffic, TagSet roadTags, TagSet laneTags,
+				List<TriangleXYZ> triangles,
+				List<VectorXZ> leftLaneBorder, List<VectorXZ> rightLaneBorder,
+				O2WConfig config) {
+
+			if (triangles.isEmpty()) return;
+
+			Material surface = getSurface(roadTags, laneTags, config);
+
+			if (isStrip(leftLaneBorder, rightLaneBorder)) {
+
+				boolean mirrorLeftRight = laneTags.containsKey("turn")
+						&& laneTags.getValue("turn").contains("left");
+
+				if (!roadTags.contains("highway", "motorway")) {
+					// add turn arrows only if the lane section is long enough (rough rule of thumb)
+					double length = leftLaneBorder.get(0).distanceTo(leftLaneBorder.get(leftLaneBorder.size() - 1));
+					if (length > 4.0) {
+						surface = addTurnArrows(surface, laneTags, config.mapStyle());
+					}
 				}
 
-				for (int i = rightLaneBorder.size() - 2; i > 0; i--) {
-					outline.add(rightLaneBorder.get(i));
-				}
+				StripCoordinates laneCoordinates = new StripCoordinates(leftLaneBorder, rightLaneBorder);
 
-				if (!outlinesShareStart && !outline.get(outline.size() - 1).equals(rightLaneBorder.get(0))) {
-					outline.add(rightLaneBorder.get(0));
-				}
+				target.drawTriangles(surface, triangles,
+						new ArrowTexCoordFunction(laneCoordinates, roadPart, rightHandTraffic, mirrorLeftRight));
 
-
-				List<TriangleXYZ> triangles = TriangulationUtil.triangulateXYZ(
-						new PolygonXYZ(closeLoop(outline)));
+			} else {
 
 				target.drawTriangles(surface, triangles, GLOBAL_X_Z);
 
@@ -2092,16 +2253,13 @@ public class RoadModule extends ConfigurableWorldModule {
 
 		}
 
-		protected Material getSurfaceMiddle(TagSet roadTags, TagSet laneTags, O2WConfig config) {
-
-			return getSurfaceMaterial(laneTags.getValue("surface:middle"),
-					getSurfaceMiddleForRoad(roadTags, null, config.mapStyle()), config);
-
+		protected @Nullable Material getSurfaceMiddle(TagSet roadTags, TagSet laneTags, O2WConfig config) {
+			return getSurfaceMaterial(laneTags.getValue("surface:middle"), null, config);
 		}
 
 	}
 
-	static final LaneType VEHICLE_LANE = new FlatTexturedLane(
+	static final FlatTexturedLane VEHICLE_LANE = new FlatTexturedLane(
 			"VEHICLE_LANE", false, false) {
 
 		@Override
@@ -2114,6 +2272,14 @@ public class RoadModule extends ConfigurableWorldModule {
 			} else {
 				return width;
 			}
+
+		}
+
+		@Override
+		protected @Nullable Material getSurfaceMiddle(TagSet roadTags, TagSet laneTags, O2WConfig config) {
+
+			return getSurfaceMaterial(laneTags.getValue("surface:middle"),
+					getSurfaceMiddleForRoad(roadTags, null, config.mapStyle()), config);
 
 		}
 
@@ -2214,34 +2380,35 @@ public class RoadModule extends ConfigurableWorldModule {
 		@Override
 		public void render(Target target, RoadPart roadPart,
 				boolean rightHandTraffic, TagSet roadTags, TagSet laneTags,
-				List<VectorXYZ> leftLaneBorder,
-				List<VectorXYZ> rightLaneBorder, O2WConfig config) {
+				List<TriangleXYZ> triangles, double heightAboveRoad,
+				List<VectorXZ> leftLaneBorder, List<VectorXZ> rightLaneBorder,
+				O2WConfig config) {
 
-			List<VectorXYZ> borderFront0, borderFront1;
-			List<VectorXYZ> borderTop0, borderTop1;
+			if (triangles.isEmpty()) return;
 
+			Material material = DefaultMaterials.KERB.get(config);
 			double height = getHeightOffset(roadTags, laneTags);
 
-			if (roadPart == RoadPart.LEFT) {
-				borderTop0 = addYList(leftLaneBorder, height);
-				borderTop1 = addYList(rightLaneBorder, height);
-				borderFront0 = borderTop1;
-				borderFront1 = rightLaneBorder;
-			} else {
-				borderFront0 = leftLaneBorder;
-				borderFront1 = addYList(leftLaneBorder, height);
-				borderTop0 = borderFront1;
-				borderTop1 = addYList(rightLaneBorder, height);
-			}
+			/* draw the top of the kerb */
 
-			List<VectorXYZ> vsTop = createTriangleStripBetween(
-					borderTop0, borderTop1);
-			target.drawTriangleStrip(DefaultMaterials.KERB.get(config), vsTop, STRIP_FIT_HEIGHT);
+			List<TriangleXYZ> topTriangles = TriangleXYZ.addYList(triangles, heightAboveRoad + height);
+			target.drawTriangles(material, topTriangles, stripTexCoordFunction(leftLaneBorder, rightLaneBorder));
 
-			if (height > 0) {
-				List<VectorXYZ> vsFront = createTriangleStripBetween(
-						borderFront0, borderFront1);
-				target.drawTriangleStrip(DefaultMaterials.KERB.get(config), vsFront, STRIP_FIT_HEIGHT);
+			/* draw the front of the kerb, which faces the inner lanes */
+
+			List<VectorXZ> frontXZ = (roadPart == RoadPart.LEFT) ? rightLaneBorder : leftLaneBorder;
+
+			if (height > 0 && hasLength(frontXZ)) {
+
+				List<VectorXYZ> frontBottom = TriangleSurfaceUtil.drape(TriangleXYZ.addYList(triangles, heightAboveRoad), frontXZ);
+				List<VectorXYZ> frontTop = VectorXYZ.addYList(frontBottom, height);
+
+				List<VectorXYZ> vsFront = (roadPart == RoadPart.LEFT)
+						? createTriangleStripBetween(frontTop, frontBottom)
+						: createTriangleStripBetween(frontBottom, frontTop);
+				target.drawTriangleStrip(material, vsFront,
+						texCoordLists(vsFront, material, STRIP_FIT_HEIGHT));
+
 			}
 
 		}

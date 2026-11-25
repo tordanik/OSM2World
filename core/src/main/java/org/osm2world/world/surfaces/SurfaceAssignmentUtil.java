@@ -1,7 +1,7 @@
 package org.osm2world.world.surfaces;
 
-import static org.osm2world.math.algorithms.JTSConversionUtil.GF;
-import static org.osm2world.math.algorithms.JTSConversionUtil.toJTS;
+import static java.util.Collections.newSetFromMap;
+import static org.osm2world.math.algorithms.JTSConversionUtil.*;
 import static org.osm2world.math.shapes.AxisAlignedRectangleXZ.bboxUnion;
 import static org.osm2world.world.surfaces.SurfaceClaim.GROUND_SURFACE_TYPE;
 
@@ -13,11 +13,13 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.Polygon;
 import org.locationtech.jts.geom.TopologyException;
+import org.locationtech.jts.operation.union.UnaryUnionOp;
 import org.osm2world.conversion.ConversionLog;
 import org.osm2world.math.BoundedObject;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.datastructures.IndexGrid;
 import org.osm2world.math.shapes.FlatSimplePolygonShapeXYZ;
+import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.world.connectors.AttachmentSurface;
 import org.osm2world.world.data.WorldObject;
 
@@ -43,6 +45,12 @@ public final class SurfaceAssignmentUtil {
 
 	/** minimum overlap of a claim's raw footprint with a surface for the surface to be considered (in m²) */
 	static final double MIN_OVERLAP_AREA = 1e-4;
+
+	/**
+	 * minimum width of the parts of a claim outside its surface which are placed on another surface.
+	 * Narrower parts are usually caused by rounding, e.g. for claims whose outline matches the surface's edge.
+	 */
+	static final double MIN_OUTSIDE_PART_WIDTH = 0.01;
 
 	/**
 	 * the surface chosen for a claim
@@ -72,16 +80,74 @@ public final class SurfaceAssignmentUtil {
 	}
 
 	/**
-	 * chooses a surface for each claim and assigns it using {@link SurfaceClaim#assign(String, AttachmentSurface)}.
-	 *
-	 * @see #chooseSurfaces(List, Collection)
+	 * chooses the surfaces for each claim and assigns them using {@link SurfaceClaim#assign(List)}.
+	 * <p>
+	 * The raw footprint is placed on the surface returned by {@link #chooseSurfaces(List, Collection)}.
+	 * The parts of it which are outside that surface are placed on the next compatible surface,
+	 * i.e. another surface of the same type if one overlaps them, the next type in the order of preference otherwise.
+	 * This repeats for the parts outside that surface, but a surface is not chosen again for parts of the area
+	 * which have already been found to be outside it. Parts which don't fit on any compatible surface are omitted.
+	 * Parts which end up on the same surface are combined into a single {@link SurfaceClaim.Placement}.
+	 * If no part of a claim fits on any compatible surface, this is logged as a warning.
 	 */
 	public static void assignSurfaces(List<SurfaceClaim> claims, Collection<AttachmentSurface> surfaces) {
 
-		List<Choice> choices = chooseSurfaces(claims, surfaces);
+		SurfaceLookup lookup = new SurfaceLookup(surfaces, claims);
 
-		for (int i = 0; i < claims.size(); i++) {
-			claims.get(i).assign(choices.get(i).surfaceType(), choices.get(i).surface());
+		for (SurfaceClaim claim : claims) {
+
+			List<Region> regions = new ArrayList<>();
+			collectRegions(claim, claim.getRawFootprint(), lookup, Set.of(), regions);
+
+			if (regions.isEmpty()) {
+				ConversionLog.warn("No compatible surface found, compatible types: "
+						+ claim.getCompatibleSurfaceTypes(), claim.getOwner());
+			}
+
+			claim.assign(regions.stream()
+					.map(r -> new SurfaceClaim.Placement(claim, r.choice.surfaceType(), r.choice.surface(), r.polygons))
+					.toList());
+
+		}
+
+	}
+
+	/** the parts of a claim's raw footprint which are placed on the same surface */
+	private record Region(Choice choice, List<PolygonShapeXZ> polygons) {}
+
+	/**
+	 * chooses a surface for a part of a claim's raw footprint, adds that part to the region for that surface,
+	 * and repeats this for the parts outside that surface
+	 *
+	 * @param excludedSurfaces  surfaces which have been chosen for larger parts which contained this part
+	 * @param regions           the regions found so far, at most one for each surface
+	 */
+	private static void collectRegions(SurfaceClaim claim, PolygonShapeXZ part, SurfaceLookup lookup,
+			Set<AttachmentSurface> excludedSurfaces, List<Region> regions) {
+
+		Choice choice = choose(claim, part, lookup, excludedSurfaces);
+
+		if (choice.surfaceType() == null) return;
+
+		Region region = regions.stream()
+				.filter(r -> r.choice.surface() == choice.surface())
+				.findFirst().orElse(null);
+
+		if (region == null) {
+			region = new Region(choice, new ArrayList<>());
+			regions.add(region);
+		}
+
+		region.polygons.add(part);
+
+		if (choice.surface() == null) return;
+
+		Set<AttachmentSurface> newExcludedSurfaces = newSetFromMap(new IdentityHashMap<>());
+		newExcludedSurfaces.addAll(excludedSurfaces);
+		newExcludedSurfaces.add(choice.surface());
+
+		for (PolygonShapeXZ partOutside : lookup.partsOutside(choice.surface(), part, claim)) {
+			collectRegions(claim, partOutside, lookup, newExcludedSurfaces, regions);
 		}
 
 	}
@@ -97,12 +163,17 @@ public final class SurfaceAssignmentUtil {
 	 */
 	public static List<Choice> chooseSurfaces(List<SurfaceClaim> claims, Collection<AttachmentSurface> surfaces) {
 		SurfaceLookup lookup = new SurfaceLookup(surfaces, claims);
-		return claims.stream().map(claim -> choose(claim, lookup)).toList();
+		return claims.stream().map(claim -> choose(claim, claim.getRawFootprint(), lookup, Set.of())).toList();
 	}
 
-	private static Choice choose(SurfaceClaim claim, SurfaceLookup lookup) {
+	/**
+	 * @param part              the part of the claim's raw footprint to choose a surface for
+	 * @param excludedSurfaces  surfaces which must not be chosen
+	 */
+	private static Choice choose(SurfaceClaim claim, PolygonShapeXZ part, SurfaceLookup lookup,
+			Set<AttachmentSurface> excludedSurfaces) {
 
-		Geometry footprint = toJTS(claim.getRawFootprint());
+		Geometry footprint = toJTS(part);
 
 		for (String surfaceType : claim.getCompatibleSurfaceTypes()) {
 
@@ -113,7 +184,8 @@ public final class SurfaceAssignmentUtil {
 			AttachmentSurface bestSurface = null;
 			double bestOverlap = MIN_OVERLAP_AREA;
 
-			for (AttachmentSurface surface : lookup.candidates(claim, surfaceType)) {
+			for (AttachmentSurface surface : lookup.candidates(part, surfaceType)) {
+				if (excludedSurfaces.contains(surface)) continue;
 				double overlap = lookup.overlapArea(surface, footprint);
 				if (overlap > bestOverlap) {
 					bestSurface = surface;
@@ -141,6 +213,9 @@ public final class SurfaceAssignmentUtil {
 		/** XZ projections of the suitable faces of each surface, calculated when needed */
 		private final Map<AttachmentSurface, List<Polygon>> facesXZ = new IdentityHashMap<>();
 
+		/** union of {@link #facesXZ} for each surface, calculated when needed */
+		private final Map<AttachmentSurface, Geometry> unionXZ = new IdentityHashMap<>();
+
 		SurfaceLookup(Collection<AttachmentSurface> allSurfaces, List<SurfaceClaim> claims) {
 
 			surfaces = allSurfaces.stream()
@@ -158,13 +233,13 @@ public final class SurfaceAssignmentUtil {
 
 		}
 
-		/** returns the surfaces of the given type which might overlap the claim, in their original order */
-		List<AttachmentSurface> candidates(SurfaceClaim claim, String surfaceType) {
+		/** returns the surfaces of the given type which might overlap the polygon, in their original order */
+		List<AttachmentSurface> candidates(PolygonShapeXZ polygon, String surfaceType) {
 
 			if (index == null) return List.of();
 
 			Set<AttachmentSurface> nearby = Collections.newSetFromMap(new IdentityHashMap<>());
-			index.probe(claim.getRawFootprint()).forEach(nearby::add);
+			index.probe(polygon).forEach(nearby::add);
 
 			return surfaces.stream()
 					.filter(nearby::contains)
@@ -185,6 +260,33 @@ public final class SurfaceAssignmentUtil {
 				}
 			}
 			return area;
+		}
+
+		/**
+		 * returns the parts of a polygon which are outside the surface's XZ projection,
+		 * omitting those narrower than {@link #MIN_OUTSIDE_PART_WIDTH}
+		 *
+		 * @param claim  the claim the polygon is part of, used for error reporting
+		 */
+		List<PolygonShapeXZ> partsOutside(AttachmentSurface surface, PolygonShapeXZ polygon, SurfaceClaim claim) {
+
+			Geometry surfaceXZ = unionXZ.computeIfAbsent(surface, s -> UnaryUnionOp.union(
+					facesXZ.computeIfAbsent(s, SurfaceLookup::projectFaces).stream().map(f -> (Geometry) f).toList()));
+
+			if (surfaceXZ == null) return List.of();
+
+			try {
+				Geometry footprint = toJTS(polygon);
+				if (surfaceXZ.covers(footprint)) return List.of();
+				return polygonsFromJTS(footprint.difference(surfaceXZ)).stream()
+						.filter(p -> !toJTS(p).buffer(-MIN_OUTSIDE_PART_WIDTH / 2).isEmpty())
+						.map(p -> (PolygonShapeXZ) p)
+						.toList();
+			} catch (TopologyException e) {
+				ConversionLog.error("Could not find the parts of a claim outside its surface", e, claim.getOwner());
+				return List.of();
+			}
+
 		}
 
 		private static List<Polygon> projectFaces(AttachmentSurface surface) {

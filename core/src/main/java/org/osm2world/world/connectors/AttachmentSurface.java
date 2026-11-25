@@ -57,7 +57,7 @@ public class AttachmentSurface implements BoundedObject {
 
 	private final Collection<Connector> attachedConnectors = new ArrayList<>();
 
-	private final List<SurfaceClaim> claims = new ArrayList<>();
+	private final List<SurfaceClaim.Placement> placements = new ArrayList<>();
 
 	/**
 	 * @param baseEleFunction  function for {@link #getBaseEleAt(VectorXZ)},
@@ -159,23 +159,25 @@ public class AttachmentSurface implements BoundedObject {
 		this.attachedConnectors.add(connector);
 	}
 
-	/** returns the claims which have been placed on this surface */
-	public List<SurfaceClaim> getClaims() {
-		return Collections.unmodifiableList(claims);
+	/** returns the placements of {@link SurfaceClaim}s on this surface */
+	public List<SurfaceClaim.Placement> getPlacements() {
+		return Collections.unmodifiableList(placements);
 	}
 
 	/**
-	 * returns the areas covered by the {@link #getClaims()} on this surface, i.e. their resolved footprints.
+	 * returns the areas covered by the {@link #getPlacements()} on this surface, i.e. their resolved footprints.
 	 * The owner of the surface can subtract these from the surface's visible geometry.
 	 */
 	public List<PolygonShapeXZ> getClaimedArea() {
-		return claims.stream().flatMap(c -> c.getFootprint().stream()).toList();
+		return placements.stream().flatMap(p -> p.getFootprint().stream()).toList();
 	}
 
-	/** adds a claim. Only for use by {@link SurfaceClaim#assign(String, AttachmentSurface)} */
-	public void addClaim(SurfaceClaim claim) {
-		if (claim.getSurface() != this) throw new IllegalArgumentException("claim is not assigned to this surface");
-		this.claims.add(claim);
+	/** adds a placement. Only for use by {@link SurfaceClaim#assign(List)} */
+	public void addPlacement(SurfaceClaim.Placement placement) {
+		if (placement.getSurface() != this) {
+			throw new IllegalArgumentException("placement is not on this surface");
+		}
+		this.placements.add(placement);
 	}
 
 	@Override

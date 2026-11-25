@@ -109,6 +109,8 @@ public class GolfModule extends AbstractModule {
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
+			if (getFootprint().isEmpty()) return; // nothing is left of this area, e.g. if it fits on no surface
+
 			/* triangulate the bunker's area normally at low LOD */
 
 			target.setCurrentLodRange(LOD0, LOD1);
@@ -129,9 +131,12 @@ public class GolfModule extends AbstractModule {
 			double[] dropSteps = {-0.03, -0.07, -0.05, -0.02};
 
 			List<PolygonWithHolesXZ> currentPolys = asList(area.getPolygon());
-			double currentEle = getConnectors().stream().mapToDouble(c -> c.getPosXYZ().y).min().getAsDouble();
+			double currentEle = getTriangulation().stream().flatMap(t -> t.vertices().stream())
+					.mapToDouble(v -> v.y).min().orElse(0);
 
 			for (int i = 0; i < dropSteps.length; i++) {
+
+				boolean isAreaOutline = i == 0;
 
 				List<PolygonWithHolesXZ> newPolys = new ArrayList<>();
 
@@ -144,11 +149,8 @@ public class GolfModule extends AbstractModule {
 
 					Function<VectorXZ, VectorXYZ> xyzFunction = v -> {
 
-						if (getConnectors().getConnector(v) != null) {
-							return getConnectors().getPosXYZ(v);
-						} else if (large.vertices().contains(v)
-								|| large.getHoles().stream().anyMatch(h -> h.vertices().contains(v))) {
-							return v.xyz(oldEle);
+						if (large.getRings().stream().anyMatch(h -> h.vertices().contains(v))) {
+							return isAreaOutline ? getPosXYZ(v) : v.xyz(oldEle);
 						} else {
 							return v.xyz(newEle);
 						}
@@ -267,6 +269,8 @@ public class GolfModule extends AbstractModule {
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
+			if (getFootprint().isEmpty()) return;
+
 			/* render green surface */
 
 			String surfaceValue = area.getTags().getValue("surface");
@@ -278,7 +282,8 @@ public class GolfModule extends AbstractModule {
 			}
 
 			List<TriangleXZ> trianglesXZ = getGreenTriangulation();
-			List<TriangleXYZ> triangles = triangulationXZtoXYZ(trianglesXZ, this.getConnectors()::getPosXYZ);
+			List<TriangleXYZ> triangles = triangulationXZtoXYZ(trianglesXZ,
+					v -> pinConnectors.getConnector(v) != null ? pinConnectors.getPosXYZ(v) : getPosXYZ(v));
 
 			target.drawTriangles(material, triangles, GLOBAL_X_Z);
 

@@ -7,6 +7,8 @@ import java.util.List;
 
 import org.osm2world.map_data.data.MapNode;
 import org.osm2world.math.BoundedObject;
+import org.osm2world.math.VectorXYZ;
+import org.osm2world.math.VectorXZ;
 import org.osm2world.math.algorithms.TriangulationUtil;
 import org.osm2world.math.shapes.*;
 import org.osm2world.world.connectors.AttachmentUtil;
@@ -39,10 +41,15 @@ public abstract class OutlineNodeWorldObject implements NodeWorldObject, Bounded
 
 	@Override
 	public ConnectorGroup getConnectors() {
+		return getOutlineConnectors();
+	}
 
-		List<String> attachmentTypes = getAttachmentTypes();
+	/** returns the connectors at the vertices of {@link #getOutlinePolygonXZ()}, which reference the node */
+	private ConnectorGroup getOutlineConnectors() {
 
 		if (connectors == null) {
+
+			List<String> attachmentTypes = getAttachmentTypes();
 
 			SimplePolygonXZ outlinePolygonXZ = getOutlinePolygonXZ();
 
@@ -90,8 +97,19 @@ public abstract class OutlineNodeWorldObject implements NodeWorldObject, Bounded
 		if (outlinePolygonXZ == null) {
 			return null;
 		} else {
-			return connectors.getPosXYZ(outlinePolygonXZ);
+			List<VectorXYZ> vertices = new ArrayList<>();
+			outlinePolygonXZ.vertices().forEach(v -> vertices.add(getPosXYZ(v)));
+			return new PolygonXYZ(vertices);
 		}
+	}
+
+	/**
+	 * returns the position with its elevation.
+	 * By default, this uses the connector at that position (see {@link #getConnectors()}).
+	 * Only available after elevation calculation.
+	 */
+	protected VectorXYZ getPosXYZ(VectorXZ pos) {
+		return getOutlineConnectors().getPosXYZ(pos);
 	}
 
 	@Override
@@ -109,7 +127,7 @@ public abstract class OutlineNodeWorldObject implements NodeWorldObject, Bounded
 		List<TriangleXZ> trianglesXZ = new ArrayList<>(TriangulationUtil.triangulate(getOutlinePolygonXZ()));
 		trianglesXZ.replaceAll(TriangleXZ::makeCounterclockwise);
 
-		return TriangulationUtil.triangulationXZtoXYZ(trianglesXZ, connectors::getPosXYZ);
+		return TriangulationUtil.triangulationXZtoXYZ(trianglesXZ, this::getPosXYZ);
 
 	}
 

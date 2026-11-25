@@ -72,6 +72,8 @@ public class PoolModule extends AbstractModule {
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
+			if (getFootprint().isEmpty()) return;
+
 			/* render water */
 
 			List<TriangleXYZ> triangles = getTriangulation();

@@ -9,18 +9,13 @@ import static org.osm2world.world.connectors.GroundState.BELOW;
 import java.util.*;
 
 import org.osm2world.conversion.O2WConfig;
-import org.osm2world.map_data.creation.EmptyTerrainBuilder;
 import org.osm2world.map_data.data.MapArea;
 import org.osm2world.map_data.data.Tag;
 import org.osm2world.map_data.data.TagSet;
 import org.osm2world.map_data.data.overlaps.MapOverlap;
 import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
-import org.osm2world.math.VectorXZ;
-import org.osm2world.math.algorithms.JTSTriangulationUtil;
-import org.osm2world.math.datastructures.VectorGridXZ;
 import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.math.shapes.TriangleXYZ;
-import org.osm2world.math.shapes.TriangleXZ;
 import org.osm2world.scene.material.DefaultMaterials;
 import org.osm2world.scene.material.Material;
 import org.osm2world.util.FaultTolerantIterationUtil;
@@ -90,8 +85,6 @@ public class SurfaceAreaModule extends AbstractModule {
 		private final String surface;
 		private final Material material;
 
-		private List<TriangleXZ> triangulationXZ;
-
 		public SurfaceArea(MapArea area, String surface, O2WConfig config) {
 
 			super(area);
@@ -118,40 +111,6 @@ public class SurfaceAreaModule extends AbstractModule {
 				}
 
 			}
-
-		}
-
-		/**
-		 * calculates the true ground footprint of this area by removing
-		 * area covered by other overlapping features, then triangulates it
-		 * into counterclockwise triangles.
-		 */
-		@Override
-		protected List<TriangleXZ> getTriangulationXZ() {
-
-			if (triangulationXZ != null) {
-				return triangulationXZ;
-			}
-
-			Collection<PolygonShapeXZ> footprint = getFootprint();
-
-			/* add a grid of points within the area for smoother surface shapes */
-
-			List<VectorXZ> connectorPoints = new ArrayList<>();
-
-			VectorGridXZ pointGrid = new VectorGridXZ(
-					area.boundingBox(),
-					EmptyTerrainBuilder.POINT_GRID_DIST);
-
-			for (VectorXZ point : pointGrid) {
-				connectorPoints.add(point);
-			}
-
-			/* triangulate, using elevation information from all participants */
-
-			triangulationXZ = JTSTriangulationUtil.triangulate(footprint, connectorPoints);
-
-			return triangulationXZ;
 
 		}
 

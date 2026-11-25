@@ -16,10 +16,7 @@ import static org.osm2world.world.connectors.Connector.AttachmentProperties;
 import static org.osm2world.world.connectors.GroundState.*;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseInclineDirection;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 
 import javax.annotation.Nullable;
 
@@ -350,8 +347,75 @@ public abstract class AbstractNetworkWaySegmentWorldObject implements NetworkWay
 			calculateXZGeometry();
 		}
 
-		return connectors;
+		if (usesSurfaceTriangulation() && !usesEndpointConnectors) {
+			// the claims' connectors replace the connectors along the centerline and outlines
+			return ConnectorGroup.EMPTY;
+		} else {
+			return connectors;
+		}
 
+	}
+
+	/**
+	 * whether this object is rendered based on the triangulations of its {@link #getSurfaceClaims()}.
+	 * This is the case if all its claims {@link SurfaceClaim#hasConnectors()} (see {@link #claimsHaveConnectors(List)})
+	 * and have been placed on the ground or another surface.
+	 * <p>
+	 * The claims' connectors then replace the connectors along the centerline and outlines,
+	 * and all elevations (e.g. of {@link #getCenterline()}) come from the claims.
+	 * They connect to the neighbors on the same surface (see {@link SurfaceClaim.Placement#getConnectorReference()}),
+	 * and to other objects at the segment's end nodes (see {@link #getClaimReferences()}).
+	 * If this object {@link #usesEndpointConnectors()}, these are still part of {@link #getConnectors()},
+	 * e.g. for neighboring objects which use them.
+	 */
+	protected final boolean usesSurfaceTriangulation() {
+		List<SurfaceClaim> claims = getSurfaceClaims();
+		return !claims.isEmpty() && claims.stream().allMatch(c -> c.hasConnectors() && c.isPlaced());
+	}
+
+	/**
+	 * whether this type of object is rendered based on the triangulations of its claims where possible,
+	 * see {@link #usesSurfaceTriangulation()}. False by default.
+	 */
+	protected boolean supportsSurfaceTriangulation() {
+		return false;
+	}
+
+	/**
+	 * returns whether this object's claims with the given surface types should have connectors,
+	 * which allows the object to be rendered based on their triangulations.
+	 * Requires that the object {@link #supportsSurfaceTriangulation()}.
+	 * <p>
+	 * Objects which {@link #usesEndpointConnectors()} take their elevation from their ends
+	 * (e.g. building entrances on upper floors), which contradicts claims on the ground.
+	 * Their claims can therefore only have connectors if they can't be placed on the ground (e.g. on a bridge deck).
+	 */
+	protected boolean claimsHaveConnectors(List<String> surfaceTypes) {
+		return supportsSurfaceTriangulation()
+				&& !(usesEndpointConnectors() && surfaceTypes.contains(SurfaceClaim.GROUND_SURFACE_TYPE));
+	}
+
+	/**
+	 * returns whether this object uses only two connectors at its ends, which attach to surfaces such as bridge decks,
+	 * and interpolates the elevation in between
+	 */
+	protected boolean usesEndpointConnectors() {
+		if (connectors == null) {
+			calculateXZGeometry();
+		}
+		return usesEndpointConnectors;
+	}
+
+	/**
+	 * returns the position with its elevation, which is either taken from the claims' triangulations
+	 * (if this object {@link #usesSurfaceTriangulation()}) or from the {@link #connectors} at the position
+	 */
+	private VectorXYZ getPosXYZ(VectorXZ pos) {
+		if (usesSurfaceTriangulation()) {
+			return SurfaceClaim.getPosXYZ(getSurfaceClaims(), pos);
+		} else {
+			return connectors.getPosXYZ(pos);
+		}
 	}
 
 	@Override
@@ -503,7 +567,11 @@ public abstract class AbstractNetworkWaySegmentWorldObject implements NetworkWay
 	 */
 	public List<VectorXYZ> getCenterline() {
 
-		if (usesEndpointConnectors) {
+		if (usesSurfaceTriangulation()) {
+
+			return getCenterlineXZ().vertices().stream().map(this::getPosXYZ).collect(toList());
+
+		} else if (usesEndpointConnectors) {
 
 			List<Connector> startEndConnectors = connectors.stream().toList();
 			assert startEndConnectors.size() == 2;
@@ -552,7 +620,11 @@ public abstract class AbstractNetworkWaySegmentWorldObject implements NetworkWay
 	 * have been calculated.
 	 */
 	public List<VectorXYZ> getOutline(boolean right) {
-		if (usesEndpointConnectors) {
+		if (usesSurfaceTriangulation()) {
+
+			return getOutlineXZ(right).stream().map(this::getPosXYZ).collect(toList());
+
+		} else if (usesEndpointConnectors) {
 
 			List<VectorXYZ> centerline = getCenterline();
 			List<VectorXZ> outlineXZ = getOutlineXZ(right);
@@ -616,9 +688,22 @@ public abstract class AbstractNetworkWaySegmentWorldObject implements NetworkWay
 	@Override
 	public List<SurfaceClaim> getSurfaceClaims() {
 		if (surfaceClaims == null) {
-			surfaceClaims = SurfaceClaim.createDefaultClaims(this);
+			List<String> surfaceTypes = SurfaceClaim.defaultSurfaceTypes(this);
+			boolean hasConnectors = claimsHaveConnectors(surfaceTypes);
+			surfaceClaims = SurfaceClaim.createDefaultClaims(this, surfaceTypes, hasConnectors,
+					hasConnectors ? getClaimReferences() : List.of());
 		}
 		return surfaceClaims;
+	}
+
+	/**
+	 * returns the {@link SurfaceClaim#getReferences()} for this object's claims: the nodes at the segment's ends.
+	 * This connects the claims' connectors to those of other objects at these nodes, such as junctions,
+	 * even if those objects don't use claims.
+	 * Subclasses which create their own claims should use these references as well.
+	 */
+	protected List<Object> getClaimReferences() {
+		return List.of(segment.getStartNode(), segment.getEndNode());
 	}
 
 	@Override
@@ -657,8 +742,8 @@ public abstract class AbstractNetworkWaySegmentWorldObject implements NetworkWay
 
 		assert 0 <= relativePosFromLeft && relativePosFromLeft <= 1;
 
-		VectorXYZ left = connectors.getPosXYZ(start ? startCutLeft : endCutLeft);
-		VectorXYZ right = connectors.getPosXYZ(start ? startCutRight : endCutRight);
+		VectorXYZ left = getPosXYZ(start ? startCutLeft : endCutLeft);
+		VectorXYZ right = getPosXYZ(start ? startCutRight : endCutRight);
 
 		if (relativePosFromLeft == 0) {
 			return left;

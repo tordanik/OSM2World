@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='48.5728647' minlon='13.4544730' maxlat='48.5742804' maxlon='13.4565989' />
+  <node id='-109438' action='modify' lat='48.57338504397' lon='13.45632735832' />
+  <node id='-109439' action='modify' lat='48.57304562348' lon='13.45580505005' />
+  <node id='-109440' action='modify' lat='48.57409951754' lon='13.45526681389' />
+  <node id='-109441' action='modify' lat='48.57376010185' lon='13.45474450562' />
+  <node id='-109442' action='modify' lat='48.57402545725' lon='13.45527815531' />
+  <node id='-109443' action='modify' lat='48.57375531826' lon='13.45485681183' />
+  <node id='-109444' action='modify' lat='48.57332580063' lon='13.45630279862' />
+  <node id='-109445' action='modify' lat='48.5730556579' lon='13.45588145515' />
+  <way id='-118783' action='modify'>
+    <nd ref='-109438' />
+    <nd ref='-109440' />
+    <nd ref='-109441' />
+    <nd ref='-109439' />
+    <nd ref='-109438' />
+    <tag k='building' v='yes' />
+    <tag k='height' v='15 m' />
+    <tag k='roof:shape' v='flat' />
+  </way>
+  <way id='-118784' action='modify'>
+    <nd ref='-109442' />
+    <nd ref='-109444' />
+    <nd ref='-109445' />
+    <nd ref='-109443' />
+    <nd ref='-109442' />
+    <tag k='amenity' v='parking' />
+    <tag k='parking' v='rooftop' />
+    <tag k='surface' v='paving_stones' />
+  </way>
+</osm>

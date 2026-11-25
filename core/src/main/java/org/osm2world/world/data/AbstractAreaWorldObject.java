@@ -1,6 +1,5 @@
 package org.osm2world.world.data;
 
-import static org.osm2world.math.algorithms.GeometryUtil.interpolateOnTriangle;
 import static org.osm2world.world.connectors.Connector.AttachmentProperties;
 
 import java.util.Collection;
@@ -11,7 +10,9 @@ import javax.annotation.Nullable;
 
 import org.osm2world.map_data.data.MapArea;
 import org.osm2world.math.BoundedObject;
+import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
+import org.osm2world.math.algorithms.TriangleSurfaceUtil;
 import org.osm2world.math.algorithms.TriangulationUtil;
 import org.osm2world.math.shapes.*;
 import org.osm2world.world.connectors.AttachmentUtil;
@@ -34,6 +35,7 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 
 	private PolygonWithHolesXZ outlinePolygonXZ;
 
+	/** the connectors of areas without claims, null if they haven't been created yet */
 	private ConnectorGroup connectors;
 
 	/** cached result of {@link #getFootprint()} */
@@ -43,9 +45,21 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 		this.area = area;
 	}
 
+	/**
+	 * returns {@link GroundState#ATTACHED} if the area is on a surface other than the ground.
+	 * For areas with claims, this is known once the claims have been placed,
+	 * for other areas once their connectors have been attached.
+	 */
 	@Override
 	public GroundState getGroundState() {
-		if (connectors != null && connectors.stream().findAny().isPresent()
+		if (surfaceClaims != null && !surfaceClaims.isEmpty()
+				&& surfaceClaims.stream().allMatch(c -> c.hasConnectors() && c.isAssigned())) {
+			// don't call getSurfaceClaims() here, it might depend on the ground state
+			List<SurfaceClaim.Placement> placements = surfaceClaims.stream()
+					.flatMap(c -> c.getPlacements().stream()).toList();
+			return !placements.isEmpty() && placements.stream().noneMatch(SurfaceClaim.Placement::isOnGround)
+					? GroundState.ATTACHED : GroundState.ON;
+		} else if (connectors != null && connectors.stream().findAny().isPresent()
 				&& connectors.stream().allMatch(Connector::isAttached)) {
 			return GroundState.ATTACHED;
 		} else {
@@ -53,10 +67,19 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 		}
 	}
 
+	/**
+	 * returns connectors for areas without {@link #getSurfaceClaims()}.
+	 * Areas with claims use their claims' connectors instead (see {@link SurfaceClaim#getAllConnectors(WorldObject)}),
+	 * so they don't have any connectors of their own by default.
+	 */
 	@Override
 	public ConnectorGroup getConnectors() {
 
-		if (connectors == null) {
+		if (!getSurfaceClaims().isEmpty()) {
+
+			return ConnectorGroup.EMPTY;
+
+		} else if (connectors == null) {
 
 			connectors = new ConnectorGroup();
 
@@ -67,8 +90,7 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 			GroundState groundState = AttachmentUtil.getCompatibleSurfaceTypes(area).isEmpty()
 					? GroundState.ON : GroundState.ATTACHED;
 
-			connectors.addConnectorsForTriangulation(
-					getTriangulationXZ(), null, groundState, ap, this);
+			connectors.addConnectorsForTriangulation(getTriangulationXZ(), null, groundState, ap, this);
 
 		}
 
@@ -86,7 +108,29 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 	}
 
 	public PolygonWithHolesXYZ getOutlinePolygon() {
-		return connectors.getPosXYZ(outlinePolygonXZ);
+		PolygonWithHolesXZ polygon = getOutlinePolygonXZ();
+		return new PolygonWithHolesXYZ(getPosXYZ(polygon.getOuter()),
+				polygon.getHoles().stream().map(this::getPosXYZ).toList());
+	}
+
+	private PolygonXYZ getPosXYZ(SimplePolygonXZ polygon) {
+		return new PolygonXYZ(polygon.vertices().stream().map(this::getPosXYZ).toList());
+	}
+
+	/**
+	 * returns the position with its elevation, which is taken from the claims' triangulations
+	 * or, for areas without claims, from the connector at the position.
+	 * Only available after elevation calculation.
+	 */
+	protected VectorXYZ getPosXYZ(VectorXZ pos) {
+		List<SurfaceClaim> claims = getSurfaceClaims();
+		if (claims.isEmpty()) {
+			return getConnectors().getPosXYZ(pos);
+		} else if (getFootprint().isEmpty()) {
+			return pos.xyz(0); // nothing is left of this area, e.g. if it fits on no surface
+		} else {
+			return SurfaceClaim.getPosXYZ(claims, pos);
+		}
 	}
 
 	@Override
@@ -101,9 +145,15 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 
 	/**
 	 * decompose this area into counterclockwise triangles.
+	 * For areas with {@link #getSurfaceClaims()}, this is based on the claims' triangulations.
 	 */
 	protected List<TriangleXZ> getTriangulationXZ() {
-		return TriangulationUtil.triangulate(getFootprint(), List.of());
+		List<SurfaceClaim> claims = getSurfaceClaims();
+		if (claims.isEmpty()) {
+			return TriangulationUtil.triangulate(getFootprint(), List.of());
+		} else {
+			return claims.stream().flatMap(c -> c.getTriangulation().stream()).toList();
+		}
 	}
 
 	/**
@@ -111,27 +161,30 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 	 * Only available after elevation calculation.
 	 */
 	protected List<TriangleXYZ> getTriangulation() {
-		return TriangulationUtil.triangulationXZtoXYZ(getTriangulationXZ(), connectors::getPosXYZ);
+		List<SurfaceClaim> claims = getSurfaceClaims();
+		if (!claims.isEmpty()) {
+			return claims.stream().flatMap(c -> c.getTriangulationXYZ().stream()).toList();
+		} else {
+			return TriangulationUtil.triangulationXZtoXYZ(getTriangulationXZ(), getConnectors()::getPosXYZ);
+		}
 	}
 
 	/**
-	 * returns elevation at any point within the triangulation of this area
+	 * returns elevation at any point within the triangulation of this area.
+	 * For points outside the triangulation, the elevation at its closest point is used.
 	 */
 	public double getEleAt(VectorXZ pos) {
+
+		if (!getSurfaceClaims().isEmpty()) {
+			return getPosXYZ(pos).y;
+		}
 
 		if (getConnectors().stream().allMatch(it -> it.getPosXYZ().y == 0.0)) {
 			// fast case for disabled elevation
 			return 0.0;
 		}
 
-		var containingTriangle = getTriangulation().stream().filter(t -> t.xz().contains(pos)).findFirst();
-
-		if (containingTriangle.isPresent()) {
-			TriangleXYZ t = containingTriangle.get();
-			return interpolateOnTriangle(pos, t.xz(), t.v1.y, t.v2.y, t.v3.y);
-		} else {
-			throw new IllegalArgumentException(pos + " is not within the triangulation of " + this);
-		}
+		return TriangleSurfaceUtil.heightAt(getTriangulation(), pos);
 
 	}
 
@@ -141,9 +194,19 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 	@Override
 	public List<SurfaceClaim> getSurfaceClaims() {
 		if (surfaceClaims == null) {
-			surfaceClaims = SurfaceClaim.createDefaultClaims(this);
+			surfaceClaims = SurfaceClaim.createDefaultClaims(this, SurfaceClaim.defaultSurfaceTypes(this),
+					supportsSurfaceTriangulation(), List.of());
 		}
 		return surfaceClaims;
+	}
+
+	/**
+	 * whether this area is rendered based on the triangulations of its claims, which then have connectors.
+	 * True by default. Subclasses which don't use the claims' triangulations or elevations
+	 * (e.g. because they create their own connectors instead) can return false.
+	 */
+	protected boolean supportsSurfaceTriangulation() {
+		return true;
 	}
 
 	@Override

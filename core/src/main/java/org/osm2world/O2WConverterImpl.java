@@ -304,7 +304,7 @@ class O2WConverterImpl {
 		forEach(mapData.getWorldObjects(), object -> {
 			if (object.getParent() == null) {
 				List<Connector> connectors = new ArrayList<>();
-				for (Connector connector : object.getConnectors()) {
+				for (Connector connector : SurfaceClaim.getAllConnectors(object)) {
 					if (connector.attachmentProperties != null) {
 						connectors.add(connector);
 					}
@@ -406,6 +406,13 @@ class O2WConverterImpl {
 
 		AttachmentProperties ap = connector.attachmentProperties;
 		if (ap == null) return new CandidateSurfaces(null, List.of());
+
+		if (ap.requiredSurface() != null) {
+			AttachmentSurface surface = ap.requiredSurface();
+			String surfaceType = ap.compatibleSurfaceTypes().stream()
+					.filter(surface.getTypes()::contains).findFirst().orElse(null);
+			return new CandidateSurfaces(surfaceType, surfaceType == null ? List.of() : List.of(surface));
+		}
 
 		Iterable<AttachmentSurface> nearbySurfaces = surfaceIndex.probe(
 				bbox(singleton(connector.originalPos)).pad(ap.maxDistanceXZ()));
@@ -528,7 +535,7 @@ class O2WConverterImpl {
 		final TerrainInterpolator finalInterpolator = interpolator;
 
 		forEach(mapData.getWorldObjects(), (WorldObject worldObject) -> {
-			for (Connector conn : worldObject.getConnectors()) {
+			for (Connector conn : SurfaceClaim.getAllConnectors(worldObject)) {
 				VectorXYZ pos = finalInterpolator.interpolateEle(conn.pos);
 				conn.setTerrainEle(pos.y);
 				conn.setPosXYZ(pos);

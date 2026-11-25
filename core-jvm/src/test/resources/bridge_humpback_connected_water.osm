@@ -1,0 +1,60 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='48.571222' minlon='13.4647593' maxlat='48.5737762' maxlon='13.466331' origin='JOSM' />
+  <node id='-109241' action='modify' lat='48.57162269477' lon='13.46604205292' />
+  <node id='-109242' action='modify' lat='48.57343991452' lon='13.46518946071' />
+  <node id='-109243' action='modify' lat='48.57340781927' lon='13.4650332072' />
+  <node id='-109244' action='modify' lat='48.57159059837' lon='13.46588579941' />
+  <node id='-109246' action='modify' lat='48.57160664657' lon='13.46596392616' />
+  <node id='-109247' action='modify' lat='48.5734238669' lon='13.46511133395' />
+  <node id='-109248' action='modify' lat='48.57359535762' lon='13.46503087341' />
+  <node id='-109251' action='modify' lat='48.57140290713' lon='13.46605951347' />
+  <node id='-200001' action='modify' lat='48.57179460707' lon='13.46487104703' />
+  <node id='-200002' action='modify' lat='48.57179460707' lon='13.46627104703' />
+  <node id='-200003' action='modify' lat='48.57327019199' lon='13.46627104703' />
+  <node id='-200004' action='modify' lat='48.57327019199' lon='13.46487104703' />
+  <way id='-200010' action='modify'>
+    <nd ref='-200001' />
+    <nd ref='-200002' />
+    <nd ref='-200003' />
+    <nd ref='-200004' />
+    <nd ref='-200001' />
+    <tag k='natural' v='water' />
+  </way>
+  <way id='-200011' action='modify'>
+    <nd ref='-109241' />
+    <nd ref='-109242' />
+    <nd ref='-109247' />
+    <nd ref='-109243' />
+    <nd ref='-109244' />
+    <nd ref='-109246' />
+    <nd ref='-109241' />
+    <tag k='bridge:structure' v='humpback' />
+    <tag k='layer' v='1' />
+    <tag k='man_made' v='bridge' />
+    <tag k='name' v='Testing Bridge' />
+  </way>
+  <way id='-200012' action='modify'>
+    <nd ref='-109246' />
+    <nd ref='-109247' />
+    <tag k='bridge' v='yes' />
+    <tag k='highway' v='pedestrian' />
+    <tag k='layer' v='1' />
+    <tag k='surface' v='sett' />
+    <tag k='width' v='12 m' />
+  </way>
+  <way id='-200013' action='modify'>
+    <nd ref='-109247' />
+    <nd ref='-109248' />
+    <tag k='highway' v='pedestrian' />
+    <tag k='surface' v='sett' />
+    <tag k='width' v='12 m' />
+  </way>
+  <way id='-200014' action='modify'>
+    <nd ref='-109246' />
+    <nd ref='-109251' />
+    <tag k='highway' v='pedestrian' />
+    <tag k='surface' v='sett' />
+    <tag k='width' v='10 m' />
+  </way>
+</osm>

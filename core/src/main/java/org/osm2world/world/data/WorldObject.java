@@ -73,7 +73,9 @@ public interface WorldObject {
 	}
 
 	/**
-	 * returns all {@link Connector}s used by this WorldObject
+	 * returns the {@link Connector}s created by this WorldObject.
+	 * This doesn't include the connectors of its {@link #getSurfaceClaims()},
+	 * see {@link SurfaceClaim#getAllConnectors(WorldObject)}.
 	 */
 	public Iterable<Connector> getConnectors();
 

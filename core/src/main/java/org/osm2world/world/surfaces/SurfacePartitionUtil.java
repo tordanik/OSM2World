@@ -1,5 +1,6 @@
 package org.osm2world.world.surfaces;
 
+import static java.lang.Math.ceil;
 import static java.util.Collections.newSetFromMap;
 import static org.osm2world.math.algorithms.JTSConversionUtil.*;
 import static org.osm2world.math.shapes.AxisAlignedRectangleXZ.bbox;
@@ -9,6 +10,8 @@ import java.util.*;
 
 import javax.annotation.Nullable;
 
+import org.locationtech.jts.densify.Densifier;
+import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.geom.Polygon;
@@ -19,27 +22,36 @@ import org.locationtech.jts.operation.overlayng.CoverageUnion;
 import org.locationtech.jts.operation.overlayng.UnaryUnionNG;
 import org.locationtech.jts.operation.polygonize.Polygonizer;
 import org.osm2world.conversion.ConversionLog;
+import org.osm2world.map_data.creation.EmptyTerrainBuilder;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.algorithms.CAGUtil;
+import org.osm2world.math.algorithms.JTSConversionUtil;
 import org.osm2world.math.datastructures.IndexGrid;
+import org.osm2world.math.shapes.AxisAlignedRectangleXZ;
+import org.osm2world.math.shapes.FlatSimplePolygonShapeXYZ;
 import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.world.connectors.AttachmentSurface;
+import org.osm2world.world.connectors.Connector;
+import org.osm2world.world.surfaces.SurfaceClaim.Placement;
 
 /**
  * divides surfaces between the {@link SurfaceClaim}s placed on them.
  * <p>
- * Where claims on the same surface overlap, the claim which ranks higher keeps the contested area:
+ * Where the {@link Placement}s of claims on the same surface overlap, the claim which ranks higher keeps the
+ * contested area:
  * <ol>
  *     <li>the claim with the higher priority</li>
  *     <li>if the priorities are equal, the claim with the smaller raw footprint,
  *     which is typically the more detailed feature</li>
  *     <li>if the areas are equal as well, the claim which comes first</li>
  * </ol>
+ * The ranking only depends on the claims, so it is the same for all surfaces a claim has been placed on.
  * Claims with priority {@link Integer#MAX_VALUE} are never reduced, even if they overlap each other.
- * Claims on different surfaces never affect each other.
+ * Placements on different surfaces never affect each other.
  * <p>
- * The boundaries of all claims on a surface are noded together, with coordinates rounded to {@link #PRECISION}.
+ * The boundaries of all placements on a surface are noded together, with coordinates rounded to {@link #PRECISION}.
  * As a result, neighboring footprints share the vertices along their common boundary.
+ * On the ground, boundary segments longer than {@link #GROUND_GRID_DISTANCE} are split after noding.
  *
  * @author Claude Opus 5.5
  */
@@ -48,83 +60,161 @@ public final class SurfacePartitionUtil {
 	/** prevents instantiation */
 	private SurfacePartitionUtil() {}
 
-	/** the precision of the resulting footprints: coordinates are rounded to 1 mm */
-	public static final PrecisionModel PRECISION = new PrecisionModel(1000);
+	/**
+	 * the precision of the resulting footprints. This is the precision {@link Connector}s use to compare positions,
+	 * so connectors at the footprints' vertices connect to those at the unrounded positions they were derived from.
+	 */
+	public static final PrecisionModel PRECISION = Connector.POSITION_PRECISION;
+
+	/** distance (in m) between the points of the ground's regular grid, see {@link Placement#getTriangulation()} */
+	public static final double GROUND_GRID_DISTANCE = EmptyTerrainBuilder.POINT_GRID_DIST;
 
 	/**
-	 * resolves overlaps between claims and sets each claim's {@link SurfaceClaim#getFootprint()}.
-	 * Claims without a surface keep their raw footprint.
+	 * resolves overlaps between claims and sets the {@link Placement#getFootprint()} of each placement.
 	 *
 	 * @param claims  claims which have been assigned to surfaces, in a deterministic order
 	 */
 	public static void resolveOverlaps(List<SurfaceClaim> claims) {
 
-		/* group the claims by surface */
+		/* group the placements by surface */
 
-		Map<AttachmentSurface, List<SurfaceClaim>> claimsBySurface = new IdentityHashMap<>();
-		List<SurfaceClaim> groundClaims = new ArrayList<>();
+		Map<AttachmentSurface, List<Placement>> placementsBySurface = new IdentityHashMap<>();
+		List<Placement> groundPlacements = new ArrayList<>();
 
 		for (SurfaceClaim claim : claims) {
-			if (claim.isOnGround()) {
-				groundClaims.add(claim);
-			} else if (claim.getSurface() != null) {
-				claimsBySurface.computeIfAbsent(claim.getSurface(), s -> new ArrayList<>()).add(claim);
-			} else {
-				claim.setFootprint(List.of(claim.getRawFootprint()));
+			for (Placement placement : claim.getPlacements()) {
+				if (placement.isOnGround()) {
+					groundPlacements.add(placement);
+				} else {
+					placementsBySurface.computeIfAbsent(placement.getSurface(), s -> new ArrayList<>()).add(placement);
+				}
 			}
 		}
 
 		/* resolve overlaps on each surface */
 
-		resolveOverlapsOnSurface(groundClaims);
-		claimsBySurface.values().forEach(SurfacePartitionUtil::resolveOverlapsOnSurface);
+		resolveOverlapsOnSurface(groundPlacements, null);
+		placementsBySurface.forEach((surface, p) -> resolveOverlapsOnSurface(p, surface));
 
 	}
 
-	/** resolves overlaps between claims which are all on the same surface */
-	private static void resolveOverlapsOnSurface(List<SurfaceClaim> claims) {
+	/**
+	 * resolves overlaps between placements which are all on the same surface
+	 *
+	 * @param surface  the surface the placements are on, null for the ground
+	 */
+	private static void resolveOverlapsOnSurface(List<Placement> placements, @Nullable AttachmentSurface surface) {
 
-		if (claims.isEmpty()) return;
+		boolean ground = surface == null;
 
-		Map<SurfaceClaim, Integer> order = new IdentityHashMap<>();
-		for (int i = 0; i < claims.size(); i++) {
-			order.put(claims.get(i), i);
+		if (placements.isEmpty()) return;
+
+		Map<Placement, Integer> order = new IdentityHashMap<>();
+		for (int i = 0; i < placements.size(); i++) {
+			order.put(placements.get(i), i);
 		}
 
-		IndexGrid<SurfaceClaim> index = new IndexGrid<>(bboxUnion(claims).pad(1), 50.0, 50.0);
-		claims.forEach(index::insert);
+		IndexGrid<Placement> index = new IndexGrid<>(bboxUnion(placements).pad(1), 50.0, 50.0);
+		placements.forEach(index::insert);
 
-		Map<SurfaceClaim, List<PolygonShapeXZ>> footprints;
+		Map<Placement, List<PolygonShapeXZ>> footprints;
 
 		try {
-			footprints = partitionIntoFaces(claims, order, index);
+			footprints = partitionIntoFaces(placements, order, index,
+					ground ? GROUND_GRID_DISTANCE : null,
+					ground ? null : facesXZ(surface));
 		} catch (Exception e) {
 			ConversionLog.error("Could not build a noded partition, using a simpler fallback", e,
-					claims.get(0).getOwner());
-			footprints = subtractHigherRankedClaims(claims, order, index);
+					placements.get(0).getClaim().getOwner());
+			footprints = subtractHigherRankedPlacements(placements, order, index);
 		}
 
-		for (SurfaceClaim claim : claims) {
-			claim.setFootprint(footprints.get(claim));
+		for (Placement placement : placements) {
+			List<PolygonShapeXZ> footprint = footprints.get(placement);
+			placement.setFootprint(footprint, ground ? groundGridPointsWithin(footprint) : List.of());
 		}
 
 	}
 
 	/**
-	 * nodes the boundaries of all claims together, assigns each of the resulting faces to the claim(s) covering it,
-	 * and combines the faces of each claim.
+	 * returns the points of the ground's regular grid within the polygons.
+	 * The grid is the same for all claims, so it is a property of the ground surface rather than of the objects on it.
 	 */
-	private static Map<SurfaceClaim, List<PolygonShapeXZ>> partitionIntoFaces(List<SurfaceClaim> claims,
-			Map<SurfaceClaim, Integer> order, IndexGrid<SurfaceClaim> index) {
+	private static List<VectorXZ> groundGridPointsWithin(List<PolygonShapeXZ> polygons) {
 
-		/* node the boundaries of all claims */
+		List<VectorXZ> result = new ArrayList<>();
 
-		List<Geometry> boundaries = new ArrayList<>(claims.size());
-		for (SurfaceClaim claim : claims) {
-			boundaries.add(toJTS(claim.getRawFootprint()).getBoundary());
+		for (PolygonShapeXZ polygon : polygons) {
+
+			PreparedGeometry prepared = PreparedGeometryFactory.prepare(toJTS(polygon));
+			AxisAlignedRectangleXZ bbox = polygon.boundingBox();
+
+			for (double x = ceil(bbox.minX / GROUND_GRID_DISTANCE) * GROUND_GRID_DISTANCE;
+					x <= bbox.maxX; x += GROUND_GRID_DISTANCE) {
+				for (double z = ceil(bbox.minZ / GROUND_GRID_DISTANCE) * GROUND_GRID_DISTANCE;
+						z <= bbox.maxZ; z += GROUND_GRID_DISTANCE) {
+					VectorXZ p = new VectorXZ(x, z);
+					if (prepared.contains(GF.createPoint(toJTS(p)))) {
+						result.add(p);
+					}
+				}
+			}
+
+		}
+
+		return result;
+
+	}
+
+	/**
+	 * returns the XZ projections of a surface's faces, omitting those with (almost) no area (e.g. vertical faces)
+	 */
+	private static List<Polygon> facesXZ(AttachmentSurface surface) {
+		List<Polygon> result = new ArrayList<>();
+		for (FlatSimplePolygonShapeXYZ face : surface.getFaces()) {
+			Coordinate[] coords = face.vertices().stream().map(v -> toJTS(v.xz())).toArray(Coordinate[]::new);
+			Polygon polygon = GF.createPolygon(coords);
+			if (polygon.getArea() > 1e-6) {
+				result.add(polygon);
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * nodes the boundaries of all placements together, assigns each of the resulting faces to the placement(s)
+	 * covering it, and combines the faces of each placement.
+	 *
+	 * @param maxSegmentLength  if not null, longer segments of the boundaries are split.
+	 *                          This lets the boundaries follow the terrain as closely as the ground's grid points do.
+	 * @param surfaceFaces      the XZ projections of the surface's faces, null for the ground.
+	 *                          Each placement's footprint is split along the edges of these faces, so every part
+	 *                          of it is within a single (flat) face of the surface. Parts outside the surface are
+	 *                          omitted.
+	 */
+	private static Map<Placement, List<PolygonShapeXZ>> partitionIntoFaces(List<Placement> placements,
+			Map<Placement, Integer> order, IndexGrid<Placement> index, @Nullable Double maxSegmentLength,
+			@Nullable List<Polygon> surfaceFaces) {
+
+		/* node the boundaries of all placements, and the edges of the surface's faces */
+
+		List<Geometry> boundaries = new ArrayList<>(placements.size());
+		for (Placement placement : placements) {
+			for (PolygonShapeXZ polygon : placement.getRegion()) {
+				boundaries.add(toJTS(polygon).getBoundary());
+			}
+		}
+		if (surfaceFaces != null) {
+			surfaceFaces.forEach(f -> boundaries.add(f.getBoundary()));
 		}
 
 		Geometry nodedLines = UnaryUnionNG.union(GF.buildGeometry(boundaries), PRECISION);
+
+		if (maxSegmentLength != null) {
+			// common boundaries are only present once in the noded lines, so neighbors share the new vertices.
+			// The new vertices are on the existing segments, so this doesn't require noding the lines again.
+			nodedLines = Densifier.densify(nodedLines, maxSegmentLength);
+		}
 
 		/* create the faces of the resulting planar subdivision */
 
@@ -134,72 +224,103 @@ public final class SurfacePartitionUtil {
 		@SuppressWarnings("unchecked")
 		Collection<Polygon> faces = polygonizer.getPolygons();
 
-		/* assign each face to the claims it belongs to */
+		/* assign each face to the placements it belongs to */
 
-		Map<SurfaceClaim, PreparedGeometry> preparedFootprints = new IdentityHashMap<>();
-		Map<SurfaceClaim, List<Polygon>> facesByClaim = new IdentityHashMap<>();
+		AxisAlignedRectangleXZ placementBounds = bboxUnion(placements);
+
+		Map<Placement, PreparedGeometry> preparedRegions = new IdentityHashMap<>();
+		Map<Placement, Map<Integer, List<Polygon>>> facesByPlacement = new IdentityHashMap<>();
 
 		for (Polygon face : faces) {
 
 			Point interiorPoint = face.getInteriorPoint();
 			VectorXZ p = fromJTS(interiorPoint.getCoordinate());
 
-			Set<SurfaceClaim> nearbyClaims = newSetFromMap(new IdentityHashMap<>());
-			index.probe(bbox(List.of(p))).forEach(nearbyClaims::add);
+			if (!placementBounds.contains(p)) continue;
 
-			List<SurfaceClaim> containingClaims = new ArrayList<>();
-			for (SurfaceClaim claim : nearbyClaims) {
-				PreparedGeometry prepared = preparedFootprints.computeIfAbsent(claim,
-						c -> PreparedGeometryFactory.prepare(toJTS(c.getRawFootprint())));
+			/* find the surface face this face is part of (all faces are part of the ground) */
+
+			int surfaceFaceIndex = 0;
+
+			if (surfaceFaces != null) {
+				surfaceFaceIndex = -1;
+				for (int i = 0; i < surfaceFaces.size(); i++) {
+					if (surfaceFaces.get(i).getEnvelopeInternal().contains(interiorPoint.getCoordinate())
+							&& surfaceFaces.get(i).contains(interiorPoint)) {
+						surfaceFaceIndex = i;
+						break;
+					}
+				}
+				if (surfaceFaceIndex < 0) continue; // outside the surface
+			}
+
+			Set<Placement> nearbyPlacements = newSetFromMap(new IdentityHashMap<>());
+			index.probe(bbox(List.of(p))).forEach(nearbyPlacements::add);
+
+			List<Placement> containingPlacements = new ArrayList<>();
+			for (Placement placement : nearbyPlacements) {
+				PreparedGeometry prepared = preparedRegions.computeIfAbsent(placement,
+						pl -> PreparedGeometryFactory.prepare(regionToJTS(pl)));
 				if (prepared.contains(interiorPoint)) {
-					containingClaims.add(claim);
+					containingPlacements.add(placement);
 				}
 			}
-			containingClaims.sort(Comparator.comparing(order::get));
+			containingPlacements.sort(Comparator.comparing(order::get));
 
-			for (SurfaceClaim winner : selectWinners(containingClaims, order)) {
-				facesByClaim.computeIfAbsent(winner, c -> new ArrayList<>()).add(face);
+			for (Placement winner : selectWinners(containingPlacements, order)) {
+				facesByPlacement.computeIfAbsent(winner, pl -> new TreeMap<>())
+						.computeIfAbsent(surfaceFaceIndex, i -> new ArrayList<>()).add(face);
 			}
 
 		}
 
-		/* combine the faces of each claim */
+		/* combine the faces of each placement which are within the same face of the surface */
 
-		Map<SurfaceClaim, List<PolygonShapeXZ>> result = new IdentityHashMap<>();
+		Map<Placement, List<PolygonShapeXZ>> result = new IdentityHashMap<>();
 
-		for (SurfaceClaim claim : claims) {
-			List<Polygon> claimFaces = facesByClaim.getOrDefault(claim, List.of());
-			if (claimFaces.isEmpty()) {
-				result.put(claim, List.of());
-			} else {
-				Geometry union = CoverageUnion.union(GF.buildGeometry(claimFaces));
-				result.put(claim, List.copyOf(polygonsFromJTS(union)));
+		for (Placement placement : placements) {
+			List<PolygonShapeXZ> footprint = new ArrayList<>();
+			for (List<Polygon> placementFaces : facesByPlacement.getOrDefault(placement, Map.of()).values()) {
+				Geometry union = CoverageUnion.union(GF.buildGeometry(placementFaces));
+				footprint.addAll(polygonsFromJTS(union));
 			}
+			result.put(placement, List.copyOf(footprint));
 		}
 
 		return result;
 
 	}
 
-	/**
-	 * returns the claims which keep a face covered by all the given claims:
-	 * all claims with priority {@link Integer#MAX_VALUE} if there are any, the highest ranking claim otherwise
-	 */
-	private static Collection<SurfaceClaim> selectWinners(List<SurfaceClaim> containingClaims,
-			Map<SurfaceClaim, Integer> order) {
+	/** returns a placement's region as a single (multi)polygon */
+	private static Geometry regionToJTS(Placement placement) {
+		List<PolygonShapeXZ> region = placement.getRegion();
+		if (region.size() == 1) {
+			return toJTS(region.get(0));
+		} else {
+			return GF.buildGeometry(region.stream().map(JTSConversionUtil::toJTS).toList());
+		}
+	}
 
-		List<SurfaceClaim> maxPriorityClaims = containingClaims.stream()
-				.filter(c -> c.getPriority() == Integer.MAX_VALUE)
+	/**
+	 * returns the placements which keep a face covered by all the given placements:
+	 * all placements of claims with priority {@link Integer#MAX_VALUE} if there are any,
+	 * the highest ranking placement otherwise
+	 */
+	private static Collection<Placement> selectWinners(List<Placement> containingPlacements,
+			Map<Placement, Integer> order) {
+
+		List<Placement> maxPriorityPlacements = containingPlacements.stream()
+				.filter(p -> p.getClaim().getPriority() == Integer.MAX_VALUE)
 				.toList();
 
-		if (!maxPriorityClaims.isEmpty()) {
-			return maxPriorityClaims;
+		if (!maxPriorityPlacements.isEmpty()) {
+			return maxPriorityPlacements;
 		}
 
-		SurfaceClaim winner = null;
-		for (SurfaceClaim claim : containingClaims) {
-			if (winner == null || outranks(claim, winner, order)) {
-				winner = claim;
+		Placement winner = null;
+		for (Placement placement : containingPlacements) {
+			if (winner == null || outranks(placement, winner, order)) {
+				winner = placement;
 			}
 		}
 
@@ -208,34 +329,38 @@ public final class SurfacePartitionUtil {
 	}
 
 	/**
-	 * fallback which subtracts the raw footprints of higher-ranked claims from each claim individually.
-	 * Unlike {@link #partitionIntoFaces(List, Map, IndexGrid)},
+	 * fallback which subtracts the regions of higher-ranked placements from each placement individually.
+	 * Unlike {@link #partitionIntoFaces(List, Map, IndexGrid, Double, List)},
 	 * this doesn't guarantee shared vertices along common boundaries.
 	 */
-	private static Map<SurfaceClaim, List<PolygonShapeXZ>> subtractHigherRankedClaims(List<SurfaceClaim> claims,
-			Map<SurfaceClaim, Integer> order, IndexGrid<SurfaceClaim> index) {
+	private static Map<Placement, List<PolygonShapeXZ>> subtractHigherRankedPlacements(List<Placement> placements,
+			Map<Placement, Integer> order, IndexGrid<Placement> index) {
 
-		Map<SurfaceClaim, List<PolygonShapeXZ>> result = new IdentityHashMap<>();
+		Map<Placement, List<PolygonShapeXZ>> result = new IdentityHashMap<>();
 
-		for (SurfaceClaim claim : claims) {
+		for (Placement placement : placements) {
 
-			if (claim.getPriority() == Integer.MAX_VALUE) {
-				result.put(claim, List.of(claim.getRawFootprint()));
+			if (placement.getClaim().getPriority() == Integer.MAX_VALUE) {
+				result.put(placement, placement.getRegion());
 				continue;
 			}
 
-			Set<SurfaceClaim> others = newSetFromMap(new IdentityHashMap<>());
-			index.probe(claim).forEach(others::add);
+			Set<Placement> others = newSetFromMap(new IdentityHashMap<>());
+			index.probe(placement).forEach(others::add);
 
 			List<PolygonShapeXZ> subtractPolys = new ArrayList<>();
-			for (SurfaceClaim other : others) {
-				if (other != claim && outranks(other, claim, order)
-						&& other.boundingBox().overlaps(claim.boundingBox())) {
-					subtractPolys.add(other.getRawFootprint());
+			for (Placement other : others) {
+				if (other != placement && outranks(other, placement, order)
+						&& other.boundingBox().overlaps(placement.boundingBox())) {
+					subtractPolys.addAll(other.getRegion());
 				}
 			}
 
-			result.put(claim, subtract(claim, subtractPolys));
+			List<PolygonShapeXZ> footprint = new ArrayList<>();
+			for (PolygonShapeXZ polygon : placement.getRegion()) {
+				footprint.addAll(subtract(polygon, subtractPolys, placement));
+			}
+			result.put(placement, List.copyOf(footprint));
 
 		}
 
@@ -243,28 +368,32 @@ public final class SurfacePartitionUtil {
 
 	}
 
-	private static List<PolygonShapeXZ> subtract(SurfaceClaim claim, List<PolygonShapeXZ> subtractPolys) {
+	private static List<PolygonShapeXZ> subtract(PolygonShapeXZ polygon, List<PolygonShapeXZ> subtractPolys,
+			Placement placement) {
 
 		if (subtractPolys.isEmpty()) {
-			return List.of(claim.getRawFootprint());
+			return List.of(polygon);
 		}
 
 		try {
-			return List.copyOf(CAGUtil.subtractPolygons(claim.getRawFootprint(), subtractPolys));
+			return List.copyOf(CAGUtil.subtractPolygons(polygon, subtractPolys));
 		} catch (Exception e) {
-			ConversionLog.error("Could not resolve overlaps, using the raw footprint", e, claim.getOwner());
-			return List.of(claim.getRawFootprint());
+			ConversionLog.error("Could not resolve overlaps, using the raw footprint", e,
+					placement.getClaim().getOwner());
+			return List.of(polygon);
 		}
 
 	}
 
-	/** returns true if claim a keeps an area which it shares with claim b */
-	static boolean outranks(SurfaceClaim a, SurfaceClaim b, @Nullable Map<SurfaceClaim, Integer> order) {
-		if (a.getPriority() != b.getPriority()) {
-			return a.getPriority() > b.getPriority();
+	/** returns true if placement a keeps an area which it shares with placement b */
+	static boolean outranks(Placement a, Placement b, @Nullable Map<Placement, Integer> order) {
+		SurfaceClaim claimA = a.getClaim();
+		SurfaceClaim claimB = b.getClaim();
+		if (claimA.getPriority() != claimB.getPriority()) {
+			return claimA.getPriority() > claimB.getPriority();
 		}
-		double areaA = a.getRawFootprint().getArea();
-		double areaB = b.getRawFootprint().getArea();
+		double areaA = claimA.getRawFootprint().getArea();
+		double areaB = claimB.getRawFootprint().getArea();
 		if (areaA != areaB) {
 			return areaA < areaB;
 		}

@@ -31,7 +31,6 @@ import org.osm2world.scene.model.InstanceParameters;
 import org.osm2world.scene.model.Model;
 import org.osm2world.scene.model.ModelInstance;
 import org.osm2world.scene.texcoord.TexCoordSimpleFunction;
-import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.modules.common.AbstractModule;
@@ -385,9 +384,9 @@ public class SportsModule extends AbstractModule {
 			boolean renderNet = true;
 			double ele = Double.NaN;
 
-			for (Connector connector : getConnectors()) {
-				if (!isFinite(ele)) { ele = connector.getPosXYZ().y; }
-				if (abs(connector.getPosXYZ().y - ele) > 0.01) {
+			for (VectorXYZ v : getOutlinePolygon().outer().vertices()) {
+				if (!isFinite(ele)) { ele = v.y; }
+				if (abs(v.y - ele) > 0.01) {
 					renderNet = false;
 					break;
 				}

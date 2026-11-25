@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='48.5717231' minlon='13.4607823' maxlat='48.5725965' maxlon='13.4623703' origin='JOSM' />
+  <node id='-109286' action='modify' lat='48.57220974363' lon='13.46164817788' />
+  <node id='-109287' action='modify' lat='48.57207154283' lon='13.4613638412' />
+  <node id='-109288' action='modify' lat='48.5722999039' lon='13.46154808519' />
+  <node id='-109289' action='modify' lat='48.57216170334' lon='13.46126374851' />
+  <node id='-109294' action='modify' lat='48.57190398746' lon='13.46105385117' />
+  <node id='-109296' action='modify' lat='48.5724156401' lon='13.46209880701' />
+  <way id='-117700' action='modify'>
+    <nd ref='-109296' />
+    <nd ref='-109294' />
+    <tag k='highway' v='primary' />
+    <tag k='width' v='15 m' />
+  </way>
+  <way id='-117701' action='modify'>
+    <nd ref='-109286' />
+    <nd ref='-109288' />
+    <nd ref='-109289' />
+    <nd ref='-109287' />
+    <nd ref='-109286' />
+    <tag k='landuse' v='grass' />
+  </way>
+</osm>

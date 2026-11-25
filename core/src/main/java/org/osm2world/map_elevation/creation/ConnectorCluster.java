@@ -13,6 +13,7 @@ import org.osm2world.math.VectorXZ;
 import org.osm2world.util.FaultTolerantIterationUtil;
 import org.osm2world.world.connectors.*;
 import org.osm2world.world.data.WorldObject;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 /**
  * a group of {@link Connector}s whose elevations are fixed relative to each other,
@@ -62,7 +63,7 @@ public final class ConnectorCluster {
 		List<LowestGroundContact> groundContacts = new ArrayList<>();
 
 		FaultTolerantIterationUtil.forEach(worldObjects, (WorldObject worldObject) -> {
-			for (Connector c : worldObject.getConnectors()) {
+			for (Connector c : SurfaceClaim.getAllConnectors(worldObject)) {
 				if (objectForConnector.putIfAbsent(c, worldObject) == null) {
 					connectors.add(c);
 				}
@@ -114,7 +115,7 @@ public final class ConnectorCluster {
 
 		Map<VectorXZ, List<Connector>> connectorsByPos = new HashMap<>();
 		for (Connector c : connectors) {
-			connectorsByPos.computeIfAbsent(c.pos, k -> new ArrayList<>()).add(c);
+			connectorsByPos.computeIfAbsent(c.roundedPos, k -> new ArrayList<>()).add(c);
 		}
 
 		for (List<Connector> connectorsAtPos : connectorsByPos.values()) {
@@ -246,17 +247,20 @@ public final class ConnectorCluster {
 
 	/**
 	 * returns a map element associated with this cluster, for use in log messages.
-	 * Based on the members' {@link Connector#reference} or {@link Connector#object}.
+	 * Based on the members' {@link Connector#references} or {@link Connector#object}.
 	 *
 	 * @return  a map element, or null if none is known
 	 */
 	public @Nullable MapRelationElement getElementForLogging() {
 		for (Connector c : connectors) {
-			if (c.reference instanceof MapRelationElement element) {
-				return element;
-			} else if (c.reference instanceof MapElement element) {
-				return element.getElementWithId();
-			} else if (c.object != null && c.object.getPrimaryMapElement() != null) {
+			for (Object reference : c.references) {
+				if (reference instanceof MapRelationElement element) {
+					return element;
+				} else if (reference instanceof MapElement element) {
+					return element.getElementWithId();
+				}
+			}
+			if (c.object != null && c.object.getPrimaryMapElement() != null) {
 				return c.object.getPrimaryMapElement().getElementWithId();
 			}
 		}

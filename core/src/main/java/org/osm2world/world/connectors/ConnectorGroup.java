@@ -156,7 +156,7 @@ public class ConnectorGroup implements Iterable<Connector> {
 	public PolygonWithHolesXYZ getPosXYZ(PolygonWithHolesXZ polygon) {
 		return new PolygonWithHolesXYZ(
 				getPosXYZ(polygon.getOuter()),
-				polygon.getRings().stream().map(this::getPosXYZ).toList());
+				polygon.getHoles().stream().map(this::getPosXYZ).toList());
 	}
 
 	@Override

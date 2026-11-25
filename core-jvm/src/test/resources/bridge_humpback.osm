@@ -1,0 +1,46 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='48.5714097' minlon='13.4647617' maxlat='48.5736208' maxlon='13.4663136' />
+  <node id='-109241' action='modify' lat='48.57162269477' lon='13.46604205292' />
+  <node id='-109242' action='modify' lat='48.57343991452' lon='13.46518946071' />
+  <node id='-109243' action='modify' lat='48.57340781927' lon='13.4650332072' />
+  <node id='-109244' action='modify' lat='48.57159059837' lon='13.46588579941' />
+  <node id='-109246' action='modify' lat='48.57160664657' lon='13.46596392616' />
+  <node id='-109247' action='modify' lat='48.5734238669' lon='13.46511133395' />
+  <way id='-117551' action='modify'>
+    <nd ref='-109241' />
+    <nd ref='-109242' />
+    <nd ref='-109247' />
+    <nd ref='-109243' />
+    <nd ref='-109244' />
+    <nd ref='-109246' />
+    <nd ref='-109241' />
+    <tag k='bridge:structure' v='humpback' />
+    <tag k='layer' v='1' />
+    <tag k='man_made' v='bridge' />
+    <tag k='name' v='Testing Bridge' />
+  </way>
+  <way id='-117552' action='modify'>
+    <nd ref='-109241' />
+    <nd ref='-109242' />
+  </way>
+  <way id='-117553' action='modify'>
+    <nd ref='-109243' />
+    <nd ref='-109244' />
+  </way>
+  <way id='-117568' action='modify'>
+    <nd ref='-109246' />
+    <nd ref='-109247' />
+    <tag k='bridge' v='yes' />
+    <tag k='highway' v='pedestrian' />
+    <tag k='layer' v='1' />
+    <tag k='surface' v='sett' />
+    <tag k='width' v='12 m' />
+  </way>
+  <relation id='-140' action='modify'>
+    <member type='way' ref='-117551' role='outline' />
+    <member type='way' ref='-117553' role='edge' />
+    <member type='way' ref='-117552' role='edge' />
+    <tag k='type' v='bridge' />
+  </relation>
+</osm>

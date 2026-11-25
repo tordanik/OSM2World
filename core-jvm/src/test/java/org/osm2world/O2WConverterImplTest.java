@@ -140,7 +140,7 @@ public class O2WConverterImplTest {
 
 			List<Connector> entranceConnectors = new ArrayList<>();
 			scene.getWorldObjects(Building.class).forEach(b -> b.getConnectors().stream()
-					.filter(c -> c.reference instanceof MapNode n && n.getTags().containsKey("entrance"))
+					.filter(c -> c.references.stream().anyMatch(r -> r instanceof MapNode n && n.getTags().containsKey("entrance")))
 					.forEach(entranceConnectors::add));
 
 			List<BridgeModule.Bridge<?>> bridges = new ArrayList<>();
@@ -162,7 +162,7 @@ public class O2WConverterImplTest {
 
 				// the bridge's ends are at the height of the entrances
 				List<Connector> connectedBridgeConnectors = bridgeConnectors.stream()
-						.filter(c -> c.reference == entrance.reference)
+						.filter(c -> c.references.stream().anyMatch(entrance::hasReference))
 						.toList();
 				assertFalse(fileName, connectedBridgeConnectors.isEmpty());
 				for (Connector c : connectedBridgeConnectors) {
@@ -203,7 +203,7 @@ public class O2WConverterImplTest {
 
 		List<Connector> entranceConnectors = new ArrayList<>();
 		scene.getWorldObjects(Building.class).forEach(b -> b.getConnectors().stream()
-				.filter(c -> c.reference instanceof MapNode)
+				.filter(c -> c.references.stream().anyMatch(r -> r instanceof MapNode))
 				.forEach(entranceConnectors::add));
 		assertEquals(2, entranceConnectors.size());
 		double entranceEle = entranceConnectors.get(0).getPosXYZ().y;

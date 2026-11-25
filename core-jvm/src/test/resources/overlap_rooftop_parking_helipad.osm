@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='48.5728647' minlon='13.4544730' maxlat='48.5742804' maxlon='13.4565989' />
+  <node id='-109321' action='modify' lat='48.57338504397' lon='13.45632735832' />
+  <node id='-109322' action='modify' lat='48.57304562348' lon='13.45580505005' />
+  <node id='-109323' action='modify' lat='48.57409951754' lon='13.45526681389' />
+  <node id='-109324' action='modify' lat='48.57376010185' lon='13.45474450562' />
+  <node id='-109361' action='modify' lat='48.57402545725' lon='13.45527815531' />
+  <node id='-109362' action='modify' lat='48.57375531826' lon='13.45485681183' />
+  <node id='-109363' action='modify' lat='48.57343260673' lon='13.45614638259' />
+  <node id='-109364' action='modify' lat='48.57316246457' lon='13.45572503912' />
+  <node id='-109365' action='modify' lat='48.57322870511' lon='13.45603200543' />
+  <node id='-109366' action='modify' lat='48.57312379325' lon='13.45586722961' />
+  <node id='-109367' action='modify' lat='48.5733320479' lon='13.4558817125' />
+  <node id='-109368' action='modify' lat='48.57322713625' lon='13.45571693668' />
+  <way id='-118098' action='modify'>
+    <nd ref='-109321' />
+    <nd ref='-109323' />
+    <nd ref='-109324' />
+    <nd ref='-109322' />
+    <nd ref='-109321' />
+    <tag k='building' v='yes' />
+    <tag k='height' v='15 m' />
+    <tag k='roof:shape' v='flat' />
+  </way>
+  <way id='-118338' action='modify'>
+    <nd ref='-109361' />
+    <nd ref='-109363' />
+    <nd ref='-109364' />
+    <nd ref='-109362' />
+    <nd ref='-109361' />
+    <tag k='amenity' v='parking' />
+    <tag k='parking' v='rooftop' />
+    <tag k='surface' v='paving_stones' />
+  </way>
+  <way id='-118340' action='modify'>
+    <nd ref='-109365' />
+    <nd ref='-109367' />
+    <nd ref='-109368' />
+    <nd ref='-109366' />
+    <nd ref='-109365' />
+    <tag k='aeroway' v='helipad' />
+    <tag k='location' v='roof' />
+  </way>
+</osm>

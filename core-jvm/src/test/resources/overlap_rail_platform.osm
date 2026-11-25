@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<osm version='0.6' upload='false' generator='JOSM'>
+  <bounds minlat='48.5733667' minlon='13.4494521' maxlat='48.5739005' maxlon='13.452289' origin='JOSM' />
+  <node id='-200525' action='modify' lat='48.57360520424' lon='13.44986244645' />
+  <node id='-200526' action='modify' lat='48.5735475552' lon='13.44986789197' />
+  <node id='-200527' action='modify' lat='48.57368797997' lon='13.45186410616' />
+  <node id='-200528' action='modify' lat='48.57363033103' lon='13.45186955167' />
+  <node id='-200529' action='modify' lat='48.57371292828' lon='13.45200868021' />
+  <node id='-200530' action='modify' lat='48.57361744634' lon='13.44971476001' />
+  <way id='-200053' action='modify'>
+    <nd ref='-200525' />
+    <nd ref='-200527' />
+    <nd ref='-200528' />
+    <nd ref='-200526' />
+    <nd ref='-200525' />
+    <tag k='area' v='yes' />
+    <tag k='railway' v='platform' />
+  </way>
+  <way id='-200054' action='modify'>
+    <nd ref='-200529' />
+    <nd ref='-200530' />
+    <tag k='railway' v='rail' />
+  </way>
+</osm>

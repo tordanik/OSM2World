@@ -3,6 +3,7 @@ package org.osm2world.world.modules.common;
 import static java.lang.Math.toRadians;
 import static java.util.Arrays.asList;
 import static java.util.stream.Collectors.toList;
+import static org.osm2world.math.algorithms.GeometryUtil.triangleVertexListFromTriangleStrip;
 import static org.osm2world.math.algorithms.TriangulationUtil.triangulate;
 
 import java.util.ArrayList;
@@ -10,13 +11,12 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
 
+import javax.annotation.Nonnull;
+
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.algorithms.GeometryUtil;
-import org.osm2world.math.shapes.AxisAlignedRectangleXZ;
-import org.osm2world.math.shapes.PolygonShapeXZ;
-import org.osm2world.math.shapes.SimplePolygonShapeXZ;
-import org.osm2world.math.shapes.TriangleXZ;
+import org.osm2world.math.shapes.*;
 import org.osm2world.util.exception.InvalidGeometryException;
 import org.osm2world.world.creation.WorldModule;
 import org.osm2world.world.data.WorldObject;
@@ -78,24 +78,29 @@ public final class WorldModuleGeometryUtil {
 
 	}
 
+	/**
+	 * {@link VectorXZ} version of {@link #createLineBetween(List, List, double)}
+	 */
+	@Nonnull
+	public static List<VectorXZ> createLineBetweenXZ(List<VectorXZ> left, List<VectorXZ> right, double ratio) {
+		assert left.size() == right.size();
+		List<VectorXZ> line = new ArrayList<>(left.size());
+		for (int i = 0; i < left.size(); i++) {
+			line.add(left.get(i).mult(1 - ratio).add(right.get(i).mult(ratio)));
+		}
+		return line;
+	}
 
 	/**
 	 * @param ratio  0 is at left outline, 1 at right outline
 	 */
-	public static final List<VectorXYZ> createLineBetween(
-			List<VectorXYZ> leftOutline, List<VectorXYZ> rightOutline, double ratio) {
-
-		assert leftOutline.size() == rightOutline.size();
-
-		List<VectorXYZ> result = new ArrayList<VectorXYZ>(leftOutline.size());
-
-		for (int i = 0; i < leftOutline.size(); i++) {
-			result.add(GeometryUtil.interpolateBetween(
-					leftOutline.get(i), rightOutline.get(i), ratio));
+	public static List<VectorXYZ> createLineBetween(List<VectorXYZ> left, List<VectorXYZ> right, double ratio) {
+		assert left.size() == right.size();
+		List<VectorXYZ> result = new ArrayList<>(left.size());
+		for (int i = 0; i < left.size(); i++) {
+			result.add(GeometryUtil.interpolateBetween(left.get(i), right.get(i), ratio));
 		}
-
 		return result;
-
 	}
 
 	/**
@@ -219,6 +224,23 @@ public final class WorldModuleGeometryUtil {
 			}
 
 		}
+
+	}
+
+	/** triangulates the area between two lines with the same number of vectors. Omits degenerate triangles. */
+	public static List<TriangleXYZ> triangulateBetween(List<VectorXYZ> left, List<VectorXYZ> right) {
+
+		List<VectorXYZ> vs = triangleVertexListFromTriangleStrip(createTriangleStripBetween(left, right));
+
+		List<TriangleXYZ> result = new ArrayList<>(vs.size() / 3);
+		for (int i = 0; i + 2 < vs.size(); i += 3) {
+			VectorXYZ v1 = vs.get(i), v2 = vs.get(i + 1), v3 = vs.get(i + 2);
+			if (TriangleXYZ.getArea(v1, v2, v3) >= 1e-5) {
+				result.add(new TriangleXYZ(v1, v2, v3));
+			}
+		}
+
+		return result;
 
 	}
 
