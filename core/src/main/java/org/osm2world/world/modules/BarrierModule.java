@@ -10,6 +10,7 @@ import static org.osm2world.math.VectorXYZ.addYList;
 import static org.osm2world.math.VectorXZ.NULL_VECTOR;
 import static org.osm2world.math.algorithms.GeometryUtil.equallyDistributePointsAlong;
 import static org.osm2world.math.algorithms.GeometryUtil.interpolateBetween;
+import static org.osm2world.math.shapes.TriangleXYZ.addYList;
 import static org.osm2world.output.common.ExtrudeOption.END_CAP;
 import static org.osm2world.output.common.ExtrudeOption.START_CAP;
 import static org.osm2world.scene.color.ColorNameDefinitions.CSS_COLORS;
@@ -1146,9 +1147,7 @@ public class BarrierModule extends AbstractModule {
 			switch (shape) {
 			case BOX:
 				target.setCurrentLodRange(LOD2, LOD4);
-				List<TriangleXYZ> topTriangles = getTriangulation().stream()
-						.map(t -> t.shift(new VectorXYZ(0, height, 0)))
-						.toList();
+				List<TriangleXYZ> topTriangles = addYList(getTriangulation(), height);
 				target.drawTriangles(HEDGE.get(config), topTriangles, GLOBAL_X_Z);
 				for (PolygonXYZ ring : getOutlinePolygon().rings()) {
 					List<VectorXYZ> outerStrip = createTriangleStripBetween(

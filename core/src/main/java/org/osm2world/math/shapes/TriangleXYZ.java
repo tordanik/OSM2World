@@ -210,4 +210,10 @@ public class TriangleXYZ implements FlatSimplePolygonShapeXYZ {
 
 	}
 
+	public static List<TriangleXYZ> addYList(List<TriangleXYZ> triangles, double y) {
+		if (y == 0) return triangles;
+		VectorXYZ offset = new VectorXYZ(0, y, 0);
+		return triangles.stream().map(t -> t.shift(offset)).toList();
+	}
+
 }
