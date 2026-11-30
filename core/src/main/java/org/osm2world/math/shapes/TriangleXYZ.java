@@ -1,5 +1,6 @@
 package org.osm2world.math.shapes;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
@@ -23,8 +24,7 @@ public class TriangleXYZ implements FlatSimplePolygonShapeXYZ {
 		this.v2 = v2;
 		this.v3 = v3;
 
-		if (getArea() < 1e-6) {
-			// degenerate triangle: all three points are (almost, to account for floating point arithmetic) in a line
+		if (isDegenerate(v1, v2, v3)) {
 			throw new InvalidGeometryException("Degenerate triangle: " + v1 + ", " + v2 + ", " + v3);
 		}
 
@@ -88,13 +88,9 @@ public class TriangleXYZ implements FlatSimplePolygonShapeXYZ {
 	 * returns the area of the triangle
 	 */
 	public double getArea() {
-
-		VectorXYZ w1 = v2.subtract(v1);
-		VectorXYZ w2 = v3.subtract(v1);
-
-		return 0.5 * (w1.cross(w2)).length();
-
+		return getArea(v1, v2, v3);
 	}
+
 	/**
 	 * Returns an inversed version of this triangle.
 	 * It consists of the same vertices, but has the other direction.
@@ -135,6 +131,7 @@ public class TriangleXYZ implements FlatSimplePolygonShapeXYZ {
 	 * splits this triangle where it intersects a plane.
 	 * The splitting plane is defined by a line in the XZ plane and expands vertically up and down from it.
 	 * If the line does not split this triangle, the unaltered triangle is returned.
+	 * Pieces with almost no area are omitted from the result.
 	 */
 	public Collection<TriangleXYZ> split(LineXZ l) {
 
@@ -163,19 +160,19 @@ public class TriangleXYZ implements FlatSimplePolygonShapeXYZ {
 		boolean v3OnLine = l.distanceToXZ(v3) < 0.001;
 
 		if (v1OnLine && intersections[1] != null) {
-			return List.of(
-					new TriangleXYZ(v1, v2, intersections[1]),
-					new TriangleXYZ(v3, v1, intersections[1])
+			return nonDegeneratePieces(
+					List.of(v1, v2, intersections[1]),
+					List.of(v3, v1, intersections[1])
 			);
 		} if (v2OnLine && intersections[2] != null) {
-			return List.of(
-					new TriangleXYZ(v2, v3, intersections[2]),
-					new TriangleXYZ(v1, v2, intersections[2])
+			return nonDegeneratePieces(
+					List.of(v2, v3, intersections[2]),
+					List.of(v1, v2, intersections[2])
 			);
 		} else if (v3OnLine && intersections[0] != null) {
-			return List.of(
-					new TriangleXYZ(v3, v1, intersections[0]),
-					new TriangleXYZ(v2, v3, intersections[0])
+			return nonDegeneratePieces(
+					List.of(v3, v1, intersections[0]),
+					List.of(v2, v3, intersections[0])
 			);
 		}
 
@@ -188,25 +185,58 @@ public class TriangleXYZ implements FlatSimplePolygonShapeXYZ {
 		/* common case where the line intersects two sides: split the triangle at the two intersections */
 
 		if (intersections[0] == null) {
-			return List.of(
-					new TriangleXYZ(v3, intersections[2], intersections[1]),
-					new TriangleXYZ(v1, intersections[1], intersections[2]),
-					new TriangleXYZ(v2, intersections[1], v1)
+			return nonDegeneratePieces(
+					List.of(v3, intersections[2], intersections[1]),
+					List.of(v1, intersections[1], intersections[2]),
+					List.of(v2, intersections[1], v1)
 			);
 		} else if (intersections[1] == null) {
-			return List.of(
-					new TriangleXYZ(v1, intersections[0], intersections[2]),
-					new TriangleXYZ(v2, intersections[2], intersections[0]),
-					new TriangleXYZ(v3, intersections[2], v2)
+			return nonDegeneratePieces(
+					List.of(v1, intersections[0], intersections[2]),
+					List.of(v2, intersections[2], intersections[0]),
+					List.of(v3, intersections[2], v2)
 			);
 		} else {
 			assert intersections[2] == null;
-			return List.of(
-					new TriangleXYZ(v2, intersections[1], intersections[0]),
-					new TriangleXYZ(v3, intersections[0], intersections[1]),
-					new TriangleXYZ(v1, intersections[0], v3)
+			return nonDegeneratePieces(
+					List.of(v2, intersections[1], intersections[0]),
+					List.of(v3, intersections[0], intersections[1]),
+					List.of(v1, intersections[0], v3)
 			);
 		}
+
+	}
+
+	/**
+	 * creates the triangles which are the result of a {@link #split(LineXZ)}, leaving out those with almost no area.
+	 * These occur e.g. where the line cuts off the tip of a sharp corner.
+	 *
+	 * @param pieces  the three vertices of each piece
+	 * @return  the triangles, or the unaltered original triangle if all pieces are degenerate
+	 */
+	@SafeVarargs
+	private Collection<TriangleXYZ> nonDegeneratePieces(List<VectorXYZ>... pieces) {
+		List<TriangleXYZ> result = new ArrayList<>(pieces.length);
+		for (List<VectorXYZ> vs : pieces) {
+			if (!isDegenerate(vs.get(0), vs.get(1), vs.get(2))) {
+				result.add(new TriangleXYZ(vs.get(0), vs.get(1), vs.get(2)));
+			}
+		}
+		return result.isEmpty() ? List.of(this) : result;
+	}
+
+	/** returns true if all three points are (almost, to account for floating point arithmetic) in a line */
+	private static boolean isDegenerate(VectorXYZ v1, VectorXYZ v2, VectorXYZ v3) {
+		return getArea(v1, v2, v3) < 1e-6;
+	}
+
+	/** returns the area of a triangle */
+	public static double getArea(VectorXYZ v1, VectorXYZ v2, VectorXYZ v3) {
+
+		VectorXYZ w1 = v2.subtract(v1);
+		VectorXYZ w2 = v3.subtract(v1);
+
+		return 0.5 * (w1.cross(w2)).length();
 
 	}
 
