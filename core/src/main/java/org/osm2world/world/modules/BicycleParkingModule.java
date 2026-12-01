@@ -37,8 +37,11 @@ import org.osm2world.scene.mesh.*;
 import org.osm2world.scene.model.InstanceParameters;
 import org.osm2world.scene.model.Model;
 import org.osm2world.scene.model.ModelInstance;
+import org.osm2world.world.connectors.AttachmentUtil;
 import org.osm2world.world.connectors.Connector;
+import org.osm2world.world.connectors.Connector.AttachmentProperties;
 import org.osm2world.world.connectors.ConnectorGroup;
+import org.osm2world.world.connectors.GroundState;
 import org.osm2world.world.data.AreaWorldObject;
 import org.osm2world.world.data.NodeWorldObject;
 import org.osm2world.world.data.WaySegmentWorldObject;
@@ -107,6 +110,16 @@ public class BicycleParkingModule extends AbstractModule {
 		}
 
 		@Override
+		public GroundState getGroundState() {
+			if (standConnectors != null && !standConnectors.isEmpty()
+					&& standConnectors.stream().allMatch(Connector::isAttached)) {
+				return GroundState.ATTACHED;
+			} else {
+				return GroundState.ON;
+			}
+		}
+
+		@Override
 		public ConnectorGroup getConnectors() {
 
 			if (connectors == null) {
@@ -127,10 +140,14 @@ public class BicycleParkingModule extends AbstractModule {
 						? singletonList(centerline.pointAtOffset(centerline.getLength() / 2.0).xyz(0))
 						: equallyDistributePointsAlong(distanceBetweenStands, true,listXYZ(centerline.vertices(), 0));
 
+				List<String> attachmentTypes = AttachmentUtil.getCompatibleSurfaceTypes(getPrimaryMapElement());
+				AttachmentProperties ap = attachmentTypes.isEmpty() ? null
+						: new AttachmentProperties(attachmentTypes, 0, false);
+
 				for (VectorXYZ standLocation : standLocations) {
 					// don't check for overlaps with other objects: would prevent e.g. stands on sidewalks
 					if (area() == null || area().contains(standLocation.xz())) {
-						Connector connector = new Connector(standLocation.xz(), null, getGroundState());
+						Connector connector = new Connector(standLocation.xz(), null, getGroundState(), ap, this);
 						standConnectors.add(connector);
 						connectors.add(connector);
 					}
