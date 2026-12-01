@@ -155,7 +155,7 @@ public class ViewerFrame extends JFrame {
 			initAndAddDebugView(subMenu, VK_R, false,
 					new BridgeDataDebugView());
 			initAndAddDebugView(subMenu, VK_B, false,
-					new GroundFootprintDebugView());
+					new SurfaceClaimDebugView());
 
 			initAndAddDebugView(subMenu, VK_E, false,
 					new ConnectorDebugView());
