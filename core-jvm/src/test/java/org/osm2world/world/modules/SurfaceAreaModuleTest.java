@@ -38,7 +38,9 @@ public class SurfaceAreaModuleTest {
 
 		for (SurfaceArea terrain : terrainAreas) {
 			for (MapWaySegment segment : roadSegments) {
-				assertTrue(terrain.getFootprint().stream().noneMatch(p -> p.contains(segment.getCenter())));
+				assertTrue(terrain.getSurfaceClaims().stream()
+						.flatMap(c -> c.getFootprint().stream())
+						.noneMatch(p -> p.contains(segment.getCenter())));
 			}
 		}
 

@@ -14,7 +14,6 @@ import org.osm2world.map_data.data.Tag;
 import org.osm2world.map_data.data.TagSet;
 import org.osm2world.map_data.data.overlaps.MapOverlap;
 import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
-import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.scene.material.DefaultMaterials;
 import org.osm2world.scene.material.Material;
@@ -24,6 +23,7 @@ import org.osm2world.world.connectors.GroundState;
 import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.modules.common.AbstractModule;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 /**
  * adds generic areas with surface information to the world.
@@ -163,13 +163,8 @@ public class SurfaceAreaModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			return List.of(getOutlinePolygonXZ());
-		}
-
-		@Override
-		public int getOverlapPriority() {
-			return surface.equals(EMPTY_SURFACE_VALUE) ? Integer.MIN_VALUE : 20;
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			return createOutlineClaims(surface.equals(EMPTY_SURFACE_VALUE) ? Integer.MIN_VALUE : 20);
 		}
 
 	}

@@ -2,7 +2,6 @@ package org.osm2world.world.data;
 
 import static org.osm2world.world.connectors.Connector.AttachmentProperties;
 
-import java.util.Collection;
 import java.util.List;
 
 import javax.annotation.Nonnull;
@@ -37,9 +36,6 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 
 	/** the connectors of areas without claims, null if they haven't been created yet */
 	private ConnectorGroup connectors;
-
-	/** cached result of {@link #getFootprint()} */
-	private @Nullable Collection<PolygonShapeXZ> footprint = null;
 
 	protected AbstractAreaWorldObject(MapArea area) {
 		this.area = area;
@@ -126,7 +122,7 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 		List<SurfaceClaim> claims = getSurfaceClaims();
 		if (claims.isEmpty()) {
 			return getConnectors().getPosXYZ(pos);
-		} else if (getFootprint().isEmpty()) {
+		} else if (claims.stream().allMatch(c -> c.getFootprint().isEmpty())) {
 			return pos.xyz(0); // nothing is left of this area, e.g. if it fits on no surface
 		} else {
 			return SurfaceClaim.getPosXYZ(claims, pos);
@@ -150,7 +146,7 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 	protected List<TriangleXZ> getTriangulationXZ() {
 		List<SurfaceClaim> claims = getSurfaceClaims();
 		if (claims.isEmpty()) {
-			return TriangulationUtil.triangulate(getFootprint(), List.of());
+			return TriangulationUtil.triangulate(getOutlinePolygonXZ());
 		} else {
 			return claims.stream().flatMap(c -> c.getTriangulation().stream()).toList();
 		}
@@ -192,12 +188,29 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 	private @Nullable List<SurfaceClaim> surfaceClaims = null;
 
 	@Override
-	public List<SurfaceClaim> getSurfaceClaims() {
+	public final List<SurfaceClaim> getSurfaceClaims() {
 		if (surfaceClaims == null) {
-			surfaceClaims = SurfaceClaim.createDefaultClaims(this, SurfaceClaim.defaultSurfaceTypes(this),
-					supportsSurfaceTriangulation(), List.of());
+			surfaceClaims = createSurfaceClaims();
 		}
 		return surfaceClaims;
+	}
+
+	/**
+	 * creates the claims for {@link #getSurfaceClaims()}. Doesn't create any claims by default.
+	 * Subclasses which claim their outline can use {@link #createOutlineClaims(int)}.
+	 */
+	protected List<SurfaceClaim> createSurfaceClaims() {
+		return List.of();
+	}
+
+	/**
+	 * creates the claims for an area which claims its entire {@link #getOutlinePolygonXZ()}
+	 *
+	 * @param priority  the {@link SurfaceClaim#getPriority()}
+	 */
+	protected final List<SurfaceClaim> createOutlineClaims(int priority) {
+		return SurfaceClaim.createClaimIfPossible(this, getOutlinePolygonXZ(), priority,
+				SurfaceClaim.defaultSurfaceTypes(this), supportsSurfaceTriangulation(), List.of());
 	}
 
 	/**
@@ -207,15 +220,6 @@ public abstract class AbstractAreaWorldObject implements AreaWorldObject, Bounde
 	 */
 	protected boolean supportsSurfaceTriangulation() {
 		return true;
-	}
-
-	@Override
-	public Collection<PolygonShapeXZ> getFootprint() {
-		// cache the otherwise unchanged result
-		if (footprint == null) {
-			footprint = AreaWorldObject.super.getFootprint();
-		}
-		return footprint;
 	}
 
 	@Override

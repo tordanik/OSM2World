@@ -48,7 +48,6 @@ import org.osm2world.style.Style;
 import org.osm2world.util.enums.LeftRight;
 import org.osm2world.util.enums.UpDown;
 import org.osm2world.util.exception.InvalidGeometryException;
-import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.GroundState;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.modules.common.ConfigurableWorldModule;
@@ -811,9 +810,6 @@ public class RoadModule extends ConfigurableWorldModule {
 
 		final private boolean steps;
 
-		/** cached result of {@link #getSurfaceClaims()} */
-		private @Nullable List<SurfaceClaim> surfaceClaims = null;
-
 		/** the claims for the lanes, empty if the road claims its entire outline instead */
 		private Map<Lane, SurfaceClaim> laneClaims = Map.of();
 
@@ -1355,16 +1351,14 @@ public class RoadModule extends ConfigurableWorldModule {
 		}
 
 		/**
-		 * returns one claim for each lane so the borders between lanes are part of the surface's partition.
+		 * creates one claim for each lane so the borders between lanes are part of the surface's partition.
 		 * Steps and roads without lanes claim their entire outline.
 		 */
 		@Override
-		public List<SurfaceClaim> getSurfaceClaims() {
-			if (surfaceClaims == null) {
-				List<SurfaceClaim> laneClaims = createLaneClaims();
-				surfaceClaims = laneClaims != null ? laneClaims : SurfaceClaim.createDefaultClaims(this);
-			}
-			return surfaceClaims;
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			List<SurfaceClaim> laneClaims = createLaneClaims();
+			return laneClaims != null ? laneClaims
+					: SurfaceClaim.createDefaultClaim(this, getOutlinePolygonXZ(), Integer.MAX_VALUE);
 		}
 
 		/**
@@ -1386,10 +1380,10 @@ public class RoadModule extends ConfigurableWorldModule {
 			return claim != null ? claim.getTriangulationXYZ() : List.of();
 		}
 
-		/** creates the claims for {@link #getSurfaceClaims()}, null if the road's outline should be claimed instead */
+		/** creates the claims for the individual lanes, null if the road's outline should be claimed instead */
 		private @Nullable List<SurfaceClaim> createLaneClaims() {
 
-			if (steps || laneLayout == null || getRawFootprint().isEmpty()) return null;
+			if (steps || laneLayout == null || getOutlinePolygonXZ() == null) return null;
 
 			List<String> surfaceTypes = SurfaceClaim.defaultSurfaceTypes(this);
 			if (surfaceTypes.isEmpty()) return List.of();
@@ -1414,7 +1408,7 @@ public class RoadModule extends ConfigurableWorldModule {
 
 				try {
 					SimplePolygonXZ polygon = new SimplePolygonXZ(loop).makeCounterclockwise();
-					result.put(lane, new SurfaceClaim(this, polygon, getOverlapPriority(), surfaceTypes,
+					result.put(lane, new SurfaceClaim(this, polygon, Integer.MAX_VALUE, surfaceTypes,
 							hasConnectors, references));
 				} catch (InvalidGeometryException e) {
 					// claim the entire outline rather than leaving out a lane
@@ -1426,19 +1420,6 @@ public class RoadModule extends ConfigurableWorldModule {
 			laneClaims = Collections.unmodifiableMap(result);
 			return List.copyOf(laneClaims.values());
 
-		}
-
-		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			if (isBroken() || getOutlinePolygonXZ() == null) {
-				return emptyList();
-			} else if (steps && connectors != null && connectors.stream().allMatch(Connector::isAttached)
-					&& connectors.stream().anyMatch(c -> !c.getAttachedSurface().getTypes().contains("roof"))) {
-				// do not cut out the floor below indoor steps (but remove the roof below rooftop steps)
-				return emptyList();
-			} else {
-				return singletonList(getOutlinePolygonXZ());
-			}
 		}
 
 		private void renderStepsTo(Target target) {
@@ -1742,8 +1723,8 @@ public class RoadModule extends ConfigurableWorldModule {
 		}
 
 		@Override
-		public int getOverlapPriority() {
-			return 50;
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			return createOutlineClaims(50);
 		}
 
 		@Override

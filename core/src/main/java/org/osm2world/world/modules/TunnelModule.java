@@ -9,7 +9,6 @@ import static org.osm2world.world.connectors.GroundState.ON;
 import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createTriangleStripBetween;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 import javax.annotation.Nonnull;
@@ -19,7 +18,6 @@ import org.osm2world.map_data.data.*;
 import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
-import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.math.shapes.SimplePolygonXZ;
 import org.osm2world.scene.mesh.Mesh;
 import org.osm2world.world.connectors.Connector;
@@ -320,14 +318,9 @@ public class TunnelModule extends AbstractModule {
 		@Override
 		public List<SurfaceClaim> getSurfaceClaims() {
 			if (surfaceClaims == null) {
-				surfaceClaims = SurfaceClaim.createDefaultClaims(this);
+				surfaceClaims = SurfaceClaim.createDefaultClaim(this, getOutlinePolygonXZ(), Integer.MAX_VALUE);
 			}
 			return surfaceClaims;
-		}
-
-		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			return List.of(getOutlinePolygonXZ());
 		}
 
 		@Override

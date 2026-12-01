@@ -11,7 +11,6 @@ import static org.osm2world.util.ValueParseUtil.parseColor;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseHeight;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 import org.osm2world.map_data.data.MapArea;
@@ -30,6 +29,7 @@ import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.data.WaySegmentWorldObject;
 import org.osm2world.world.modules.common.AbstractModule;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 /**
  * adds swimming pools and water parks to the world
@@ -65,18 +65,18 @@ public class PoolModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			return List.of(getOutlinePolygonXZ());
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			return createOutlineClaims(Integer.MAX_VALUE);
 		}
 
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
-			if (getFootprint().isEmpty()) return;
+			List<TriangleXYZ> triangles = getTriangulation();
+
+			if (triangles.isEmpty()) return;
 
 			/* render water */
-
-			List<TriangleXYZ> triangles = getTriangulation();
 
 			target.drawTriangles(WATER.get(config), triangles, GLOBAL_X_Z);
 

@@ -39,6 +39,7 @@ import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.modules.StreetFurnitureModule.Flagpole.StripedFlag;
 import org.osm2world.world.modules.SurfaceAreaModule.SurfaceArea;
 import org.osm2world.world.modules.common.AbstractModule;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 /**
  * adds golf courses to the map
@@ -102,14 +103,14 @@ public class GolfModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			return List.of(getOutlinePolygonXZ());
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			return createOutlineClaims(Integer.MAX_VALUE);
 		}
 
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
-			if (getFootprint().isEmpty()) return; // nothing is left of this area, e.g. if it fits on no surface
+			if (getTriangulationXZ().isEmpty()) return; // nothing is left of this area, e.g. if it fits on no surface
 
 			/* triangulate the bunker's area normally at low LOD */
 
@@ -247,8 +248,8 @@ public class GolfModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			return List.of(getOutlinePolygonXZ());
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			return createOutlineClaims(Integer.MAX_VALUE);
 		}
 
 		@Override
@@ -269,7 +270,7 @@ public class GolfModule extends AbstractModule {
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
-			if (getFootprint().isEmpty()) return;
+			if (getTriangulationXZ().isEmpty()) return;
 
 			/* render green surface */
 

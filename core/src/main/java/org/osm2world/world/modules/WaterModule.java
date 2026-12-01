@@ -11,7 +11,6 @@ import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createL
 import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createTriangleStripBetween;
 import static org.osm2world.world.network.NetworkUtil.getConnectedNetworkSegments;
 
-import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +31,7 @@ import org.osm2world.world.modules.common.WorldModuleParseUtil;
 import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
 import org.osm2world.world.network.JunctionNodeWorldObject;
 import org.osm2world.world.network.NetworkAreaWorldObject;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 /**
  * adds water bodies, streams, rivers and fountains to the world
@@ -307,8 +307,8 @@ public class WaterModule extends ConfigurableWorldModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			return List.of(getOutlinePolygonXZ());
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			return createOutlineClaims(Integer.MAX_VALUE);
 		}
 
 		@Override

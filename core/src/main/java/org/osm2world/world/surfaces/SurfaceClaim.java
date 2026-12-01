@@ -60,7 +60,7 @@ public class SurfaceClaim implements BoundedObject {
 	 * @param owner                   the object which makes this claim
 	 * @param rawFootprint            the area claimed in the XZ plane, before resolving overlaps with other claims
 	 * @param priority                priority relative to other claims on the same surface,
-	 *                                see {@link WorldObject#getOverlapPriority()} for typical values
+	 *                                see {@link #getPriority()} for typical values
 	 * @param compatibleSurfaceTypes  the types of surfaces this claim can be placed on, in order of preference.
 	 *                                Uses the same type names as
 	 *                                {@link AttachmentUtil#getCompatibleSurfaceTypes(MapElement)},
@@ -102,6 +102,20 @@ public class SurfaceClaim implements BoundedObject {
 		return rawFootprint;
 	}
 
+	/**
+	 * returns the priority relative to other claims when it comes to resolving overlaps on the same surface.
+	 * <p>
+	 * Typical values:
+	 * <ul>
+	 * <li>MAX_VALUE: will always be left intact (e.g. linear roads)
+	 * <li>50: highway polygons
+	 * <li>30: surface areas with a distinct physical representation (e.g. car parking)
+	 * <li>20: areas with explicitly mapped surface, landcover and similar features
+	 * <li>10: areas with implied surface (e.g. parks)
+	 * <li>5: implied surface around other features (e.g. ballast around rails)
+	 * <li>MIN_VALUE: default terrain that is used to fill gaps where nothing has been mapped
+	 * </ul>
+	 */
 	public int getPriority() {
 		return priority;
 	}
@@ -302,44 +316,28 @@ public class SurfaceClaim implements BoundedObject {
 	}
 
 	/**
-	 * creates the claims for objects which claim their {@link WorldObject#getRawFootprint()}:
-	 * one claim for each polygon, using {@link WorldObject#getOverlapPriority()}
-	 * and {@link #defaultSurfaceTypes(WorldObject)}.
+	 * variant of {@link #createClaimIfPossible(WorldObject, PolygonShapeXZ, int, List, boolean, Collection)}
+	 * for a claim without connectors which uses the {@link #defaultSurfaceTypes(WorldObject)}
 	 */
-	public static List<SurfaceClaim> createDefaultClaims(WorldObject object) {
-		return createDefaultClaims(object, defaultSurfaceTypes(object));
+	public static List<SurfaceClaim> createDefaultClaim(WorldObject object, @Nullable PolygonShapeXZ rawFootprint,
+			int priority) {
+		return createClaimIfPossible(object, rawFootprint, priority, defaultSurfaceTypes(object), false, List.of());
 	}
 
 	/**
-	 * variant of {@link #createDefaultClaims(WorldObject)} with custom surface types
+	 * creates a claim for a single polygon.
+	 * Unlike the constructor, this takes care of objects which don't have a footprint (e.g. because it's broken)
+	 * or can't be placed on any surface. No claim is created for them.
 	 *
-	 * @param surfaceTypes  the compatible surface types in order of preference, no claims are created if this is empty
+	 * @return  a list containing the claim, empty if no claim was created
 	 */
-	public static List<SurfaceClaim> createDefaultClaims(WorldObject object, List<String> surfaceTypes) {
-		return createDefaultClaims(object, surfaceTypes, false, List.of());
-	}
-
-	/**
-	 * variant of {@link #createDefaultClaims(WorldObject)} with custom surface types and connectors
-	 *
-	 * @param surfaceTypes   the compatible surface types in order of preference, no claims are created if this is empty
-	 * @param hasConnectors  see {@link #hasConnectors()}
-	 * @param references     the claims' {@link #getReferences()}
-	 */
-	public static List<SurfaceClaim> createDefaultClaims(WorldObject object, List<String> surfaceTypes,
-			boolean hasConnectors, Collection<?> references) {
-
-		Collection<PolygonShapeXZ> rawFootprint = object.getRawFootprint();
-		if (rawFootprint.isEmpty()) return List.of();
-
-		if (surfaceTypes.isEmpty()) return List.of();
-
-		int priority = object.getOverlapPriority();
-
-		return rawFootprint.stream()
-				.map(polygon -> new SurfaceClaim(object, polygon, priority, surfaceTypes, hasConnectors, references))
-				.toList();
-
+	public static List<SurfaceClaim> createClaimIfPossible(WorldObject object, @Nullable PolygonShapeXZ rawFootprint,
+			int priority, List<String> surfaceTypes, boolean hasConnectors, Collection<?> references) {
+		if (rawFootprint == null || surfaceTypes.isEmpty()) {
+			return List.of();
+		} else {
+			return List.of(new SurfaceClaim(object, rawFootprint, priority, surfaceTypes, hasConnectors, references));
+		}
 	}
 
 	/**

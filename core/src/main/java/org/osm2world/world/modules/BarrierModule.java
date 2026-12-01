@@ -53,6 +53,7 @@ import org.osm2world.world.data.NodeModelInstance;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.modules.common.AbstractModule;
 import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 /**
  * adds barriers to the world
@@ -397,7 +398,7 @@ public class BarrierModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
+		protected List<SurfaceClaim> createSurfaceClaims() {
 			return emptyList();
 		}
 
@@ -526,7 +527,7 @@ public class BarrierModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
+		protected List<SurfaceClaim> createSurfaceClaims() {
 			return emptyList();
 		}
 
@@ -606,7 +607,7 @@ public class BarrierModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
+		protected List<SurfaceClaim> createSurfaceClaims() {
 			return emptyList();
 		}
 
@@ -679,7 +680,7 @@ public class BarrierModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
+		protected List<SurfaceClaim> createSurfaceClaims() {
 			return emptyList();
 		}
 
@@ -830,7 +831,7 @@ public class BarrierModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
+		protected List<SurfaceClaim> createSurfaceClaims() {
 			return emptyList();
 		}
 
@@ -892,7 +893,7 @@ public class BarrierModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
+		protected List<SurfaceClaim> createSurfaceClaims() {
 			return emptyList();
 		}
 
@@ -938,7 +939,7 @@ public class BarrierModule extends AbstractModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
+		protected List<SurfaceClaim> createSurfaceClaims() {
 			return emptyList();
 		}
 

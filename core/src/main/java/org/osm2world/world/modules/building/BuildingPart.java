@@ -158,7 +158,7 @@ public class BuildingPart implements AreaWorldObject, ProceduralWorldObject {
 				.map(o -> o.getOther(area))
 				.filter(o -> o.getTags().containsAny(List.of("tunnel"), asList("building_passage", "passage")))
 				.map(MapElement::getPrimaryRepresentation)
-				.filter(o -> o != null && !o.getRawFootprint().isEmpty())
+				.filter(o -> o != null && !o.getSurfaceClaims().isEmpty())
 				.filter(o -> o.getGroundState() == GroundState.ON)
 				.filter(o -> clearingAbovePassage > floorHeight)
 				.toList();
@@ -181,41 +181,37 @@ public class BuildingPart implements AreaWorldObject, ProceduralWorldObject {
 
 			for (WorldObject o : buildingPassages) {
 
-				for (PolygonShapeXZ subtractPolyShape : o.getRawFootprint()) {
+				SimplePolygonShapeXZ subtractPoly = o.getOutlinePolygonXZ().getOuter();
 
-					SimplePolygonShapeXZ subtractPoly = subtractPolyShape.getOuter();
+				subtractPolygons.add(subtractPoly);
 
-					subtractPolygons.add(subtractPoly);
+				if (o instanceof WaySegmentWorldObject) {
 
-					if (o instanceof WaySegmentWorldObject) {
+					// extend the subtract polygon for segments that end
+					// at a common node with this building part's outline.
+					// (otherwise, the subtract polygon will probably
+					// not exactly line up with the polygon boundary)
 
-						// extend the subtract polygon for segments that end
-						// at a common node with this building part's outline.
-						// (otherwise, the subtract polygon will probably
-						// not exactly line up with the polygon boundary)
+					WaySegmentWorldObject waySegmentWO = (WaySegmentWorldObject) o;
+					VectorXZ start = waySegmentWO.getStartPosition();
+					VectorXZ end = waySegmentWO.getEndPosition();
 
-						WaySegmentWorldObject waySegmentWO = (WaySegmentWorldObject) o;
-						VectorXZ start = waySegmentWO.getStartPosition();
-						VectorXZ end = waySegmentWO.getEndPosition();
+					boolean startCommonNode = false;
+					boolean endCommonNode = false;
 
-						boolean startCommonNode = false;
-						boolean endCommonNode = false;
+					for (SimplePolygonXZ p : polygon.getRings()) {
+						startCommonNode |= p.getVertexCollection().contains(start);
+						endCommonNode |= p.getVertexCollection().contains(end);
+					}
 
-						for (SimplePolygonXZ p : polygon.getRings()) {
-							startCommonNode |= p.getVertexCollection().contains(start);
-							endCommonNode |= p.getVertexCollection().contains(end);
-						}
+					VectorXZ direction = end.subtract(start).normalize();
 
-						VectorXZ direction = end.subtract(start).normalize();
+					if (startCommonNode) {
+						subtractPolygons.add(subtractPoly.shift(direction));
+					}
 
-						if (startCommonNode) {
-							subtractPolygons.add(subtractPoly.shift(direction));
-						}
-
-						if (endCommonNode) {
-							subtractPolygons.add(subtractPoly.shift(direction.invert()));
-						}
-
+					if (endCommonNode) {
+						subtractPolygons.add(subtractPoly.shift(direction.invert()));
 					}
 
 				}
@@ -236,35 +232,35 @@ public class BuildingPart implements AreaWorldObject, ProceduralWorldObject {
 			/* construct the polygons directly above the passages */
 
 			for (WorldObject o : buildingPassages) {
-				for (PolygonShapeXZ b : o.getRawFootprint()) {
 
-					Collection<PolygonWithHolesXZ> raisedBuildingPartPolys;
+				PolygonShapeXZ passagePoly = o.getOutlinePolygonXZ();
 
-					Collection<PolygonWithHolesXZ> polysAboveTBWOs =
-							CAGUtil.intersectPolygons(asList(polygon.getOuter(), asSimplePolygon(b.getOuter())));
+				Collection<PolygonWithHolesXZ> raisedBuildingPartPolys;
 
-					if (polygon.getHoles().isEmpty()) {
-						raisedBuildingPartPolys = polysAboveTBWOs;
-					} else {
-						raisedBuildingPartPolys = new ArrayList<>();
-						for (PolygonWithHolesXZ p : polysAboveTBWOs) {
-							List<SimplePolygonXZ> subPolys = new ArrayList<>();
-							subPolys.addAll(polygon.getHoles());
-							subPolys.addAll(p.getHoles());
-							raisedBuildingPartPolys.addAll(
-									CAGUtil.subtractPolygons(p.getOuter(), subPolys));
-						}
+				Collection<PolygonWithHolesXZ> polysAboveTBWOs =
+						CAGUtil.intersectPolygons(asList(polygon.getOuter(), asSimplePolygon(passagePoly.getOuter())));
+
+				if (polygon.getHoles().isEmpty()) {
+					raisedBuildingPartPolys = polysAboveTBWOs;
+				} else {
+					raisedBuildingPartPolys = new ArrayList<>();
+					for (PolygonWithHolesXZ p : polysAboveTBWOs) {
+						List<SimplePolygonXZ> subPolys = new ArrayList<>();
+						subPolys.addAll(polygon.getHoles());
+						subPolys.addAll(p.getHoles());
+						raisedBuildingPartPolys.addAll(
+								CAGUtil.subtractPolygons(p.getOuter(), subPolys));
 					}
-
-					for (PolygonWithHolesXZ p : raisedBuildingPartPolys) {
-						double newFloorHeight = clearingAbovePassage;
-						if (newFloorHeight < floorHeight) {
-							newFloorHeight = floorHeight;
-						}
-						polygonFloorHeightMap.put(p, newFloorHeight);
-					}
-
 				}
+
+				for (PolygonWithHolesXZ p : raisedBuildingPartPolys) {
+					double newFloorHeight = clearingAbovePassage;
+					if (newFloorHeight < floorHeight) {
+						newFloorHeight = floorHeight;
+					}
+					polygonFloorHeightMap.put(p, newFloorHeight);
+				}
+
 			}
 
 			/* create the walls and floors */
@@ -508,18 +504,11 @@ public class BuildingPart implements AreaWorldObject, ProceduralWorldObject {
 	@Override
 	public List<SurfaceClaim> getSurfaceClaims() {
 		if (surfaceClaims == null) {
-			surfaceClaims = SurfaceClaim.createDefaultClaims(this);
+			boolean removeGroundForIndoor = levelStructure.bottomHeight() <= 0 && getIndoor() != null;
+			surfaceClaims = SurfaceClaim.createDefaultClaim(this,
+					removeGroundForIndoor ? getPolygon() : null, Integer.MAX_VALUE);
 		}
 		return surfaceClaims;
-	}
-
-	@Override
-	public Collection<PolygonShapeXZ> getRawFootprint(){
-		if (levelStructure.bottomHeight() <= 0 && getIndoor() != null) {
-			return List.of(getPolygon());
-		} else {
-			return emptyList();
-		}
 	}
 
 	public Roof getRoof() {

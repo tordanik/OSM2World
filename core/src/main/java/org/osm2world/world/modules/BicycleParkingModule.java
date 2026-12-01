@@ -8,8 +8,6 @@ import static org.osm2world.math.VectorXYZ.Y_UNIT;
 import static org.osm2world.math.VectorXZ.NULL_VECTOR;
 import static org.osm2world.math.VectorXZ.listXYZ;
 import static org.osm2world.math.algorithms.GeometryUtil.equallyDistributePointsAlong;
-import static org.osm2world.math.algorithms.TriangulationUtil.triangulate;
-import static org.osm2world.math.algorithms.TriangulationUtil.triangulationXZtoXYZ;
 import static org.osm2world.scene.color.Color.*;
 import static org.osm2world.scene.material.DefaultMaterials.STEEL;
 import static org.osm2world.scene.material.Material.Interpolation.SMOOTH;
@@ -22,7 +20,6 @@ import static org.osm2world.util.ValueParseUtil.parseUInt;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.*;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.Random;
 
@@ -91,10 +88,11 @@ public class BicycleParkingModule extends AbstractModule {
 		protected abstract PolylineShapeXZ lineThroughStandCenters();
 
 		/**
-		 * the footprint area of the bicycle parking facility (if any).
-		 * Used to avoid placing stands in holes of multipolygons and to draw the surface material below the stands.
+		 * the area of the bicycle parking facility (if any), before resolving overlaps with other objects.
+		 * Used to avoid placing stands outside the area (e.g. in holes of multipolygons)
+		 * and to claim the surface below the stands.
 		 */
-		protected @Nullable Collection<PolygonShapeXZ> area() {
+		protected @Nullable PolygonShapeXZ area() {
 			return null;
 		}
 
@@ -116,12 +114,6 @@ public class BicycleParkingModule extends AbstractModule {
 				connectors = new ConnectorGroup();
 				standConnectors = new ArrayList<>();
 
-				/* create connectors for the area */
-
-				if (area() != null && !area().isEmpty()) {
-					connectors.addConnectorsForTriangulation(triangulate(area()), null, getGroundState(), null, null);
-				}
-
 				/* create a connector for each stand */
 
 				PolylineShapeXZ centerline = lineThroughStandCenters();
@@ -136,11 +128,12 @@ public class BicycleParkingModule extends AbstractModule {
 						: equallyDistributePointsAlong(distanceBetweenStands, true,listXYZ(centerline.vertices(), 0));
 
 				for (VectorXYZ standLocation : standLocations) {
-					// no longer check for overlaps: would prevent stands without surface=* even on empty terrain, and any stands on sidewalks etc.
-					// if (area() == null || area().stream().anyMatch(it -> it.contains(standLocation.xz()))) {
-					Connector connector = new Connector(standLocation.xz(), null, getGroundState());
-					standConnectors.add(connector);
-					connectors.add(connector);
+					// don't check for overlaps with other objects: would prevent e.g. stands on sidewalks
+					if (area() == null || area().contains(standLocation.xz())) {
+						Connector connector = new Connector(standLocation.xz(), null, getGroundState());
+						standConnectors.add(connector);
+						connectors.add(connector);
+					}
 				}
 			}
 
@@ -152,13 +145,15 @@ public class BicycleParkingModule extends AbstractModule {
 		public List<Mesh> buildMeshes() {
 
 			@Nullable Material surfaceMaterial = getSurfaceMaterial();
-			@Nullable Collection<PolygonShapeXZ> area = area();
+			List<TriangleXYZ> surfaceTriangles = getSurfaceClaims().stream()
+					.flatMap(c -> c.getTriangulationXYZ().stream())
+					.toList();
 
-			if (area != null && !area.isEmpty() && surfaceMaterial != null) {
+			if (!surfaceTriangles.isEmpty() && surfaceMaterial != null) {
 
 				/* render surface area */
 				var builder = new TriangleGeometry.Builder(texCoordFunctions(surfaceMaterial, GLOBAL_X_Z), null, SMOOTH);
-				builder.addTriangles(triangulationXZtoXYZ(triangulate(area), connectors::getPosXYZ));
+				builder.addTriangles(surfaceTriangles);
 				return List.of(new Mesh(builder.build(), surfaceMaterial));
 
 			} else {
@@ -231,28 +226,16 @@ public class BicycleParkingModule extends AbstractModule {
 		@Override
 		public List<SurfaceClaim> getSurfaceClaims() {
 			if (surfaceClaims == null) {
-				surfaceClaims = SurfaceClaim.createDefaultClaims(this);
+				surfaceClaims = SurfaceClaim.createClaimIfPossible(this,
+						getSurfaceMaterial() != null ? area() : null, 30,
+						SurfaceClaim.defaultSurfaceTypes(this), true, List.of());
 			}
 			return surfaceClaims;
-		}
-
-		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			if (getSurfaceMaterial() != null && getOutlinePolygonXZ() != null) {
-				return List.of(getOutlinePolygonXZ());
-			} else {
-				return emptyList();
-			}
 		}
 
 		private @Nullable Material getSurfaceMaterial() {
 			return config.mapStyle().resolveMaterial(
 					DefaultMaterials.getSurfaceMaterial(getPrimaryMapElement().getTags().getValue("surface"), config));
-		}
-
-		@Override
-		public int getOverlapPriority() {
-			return 30;
 		}
 	}
 
@@ -290,8 +273,8 @@ public class BicycleParkingModule extends AbstractModule {
 		}
 
 		@Override
-		protected Collection<PolygonShapeXZ> area() {
-			return getFootprint();
+		protected PolygonShapeXZ area() {
+			return getOutlinePolygonXZ();
 		}
 
 	}

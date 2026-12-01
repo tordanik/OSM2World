@@ -144,65 +144,16 @@ public interface WorldObject {
 	}
 
 	/**
-	 * returns a list of polygons defining an object's raw footprint in the xz plane.
-	 * The footprint is on a surface, most commonly the terrain, but it could also be on a roof or bridge deck.
-	 * The resolved footprint, {@link #getFootprint()}, may be smaller if other objects on the same surface
-	 * have a higher {@link #getOverlapPriority()}.
-	 *
-	 * @return collection of outline polygons, empty if the world object doesn't cover any area
-	 */
-	public default Collection<PolygonShapeXZ> getRawFootprint() {
-		return emptyList();
-	}
-
-	/**
 	 * returns this object's footprints which will be placed on surfaces such as the terrain, roofs or bridge decks.
 	 * Must return the same instances every time it is called, because the claims are updated during the conversion.
 	 * <p>
-	 * Objects which claim their {@link #getRawFootprint()} can create their claims with
-	 * {@link SurfaceClaim#createDefaultClaims(WorldObject)}.
+	 * Simple objects which claim a single polygon (e.g. their {@link #getOutlinePolygonXZ()}) can create their claims
+	 * with {@link SurfaceClaim#createDefaultClaim(WorldObject, PolygonShapeXZ, int)}.
 	 *
 	 * @return  the claims, empty if this object doesn't claim any surface
 	 */
 	public default List<SurfaceClaim> getSurfaceClaims() {
 		return List.of();
-	}
-
-	/**
-	 * priority relative to other objects when it comes to resolving overlaps between {@link SurfaceClaim}s.
-	 * <p>
-	 * Typical values:
-	 * - MAX_VALUE: will always be left intact (e.g. linear roads); this is the default
-	 * - 50: highway polygons
-	 * - 30: surface areas with a distinct physical representation (e.g. car parking)
-	 * - 20: areas with explicitly mapped surface, landcover and similar features
-	 * - 10: areas with implied surface (e.g. parks)
-	 * -  5: implied surface around other features (e.g. ballast around rails)
-	 * - MIN_VALUE: default terrain that is used to fill gaps where nothing has been mapped
-	 */
-	public default int getOverlapPriority() {
-		return Integer.MAX_VALUE;
-	}
-
-	/**
-	 * returns the part of the surface which this object covers after overlaps with other objects have been resolved.
-	 * This is the combined {@link SurfaceClaim#getFootprint()} of its {@link #getSurfaceClaims()}.
-	 * Objects without claims cover their {@link #getOutlinePolygonXZ()}.
-	 * Only available once overlaps have been resolved, which happens before connectors are created.
-	 *
-	 * TODO: move to {@link ProceduralWorldObject} once all procedural objects use that interface
-	 */
-	default Collection<PolygonShapeXZ> getFootprint() {
-
-		List<SurfaceClaim> claims = getSurfaceClaims();
-
-		if (claims.isEmpty()) {
-			PolygonShapeXZ outline = getOutlinePolygonXZ();
-			return outline == null ? List.of() : List.of(outline);
-		} else {
-			return claims.stream().flatMap(c -> c.getFootprint().stream()).toList();
-		}
-
 	}
 
 }

@@ -44,7 +44,6 @@ import org.osm2world.scene.model.ModelInstance;
 import org.osm2world.scene.texcoord.StripPositionTexCoordFunction;
 import org.osm2world.util.exception.InvalidGeometryException;
 import org.osm2world.world.connectors.GroundState;
-import org.osm2world.world.data.WorldObject;
 import org.osm2world.world.modules.common.ConfigurableWorldModule;
 import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
 import org.osm2world.world.surfaces.SurfaceClaim;
@@ -68,7 +67,7 @@ public class RailwayModule extends ConfigurableWorldModule {
 	/** width of the low-priority buffer of ballast texture bed around the track's own ground strip (on each side) */
 	private static final double BALLAST_EXTRA_WIDTH = 1.0;
 
-	/** priority of the ballast bed around the track, see {@link WorldObject#getOverlapPriority()} */
+	/** priority of the ballast bed around the track, see {@link SurfaceClaim#getPriority()} */
 	private static final int BALLAST_PRIORITY = 5;
 
 	/** by how much the sleeper goes beyond the rail (on each side) */
@@ -156,8 +155,6 @@ public class RailwayModule extends ConfigurableWorldModule {
 		final double groundWidth;
 
 		final boolean ownGround;
-
-		private @Nullable List<SurfaceClaim> surfaceClaims = null;
 
 		/** the claim for the ballast bed around the track, null if there is none */
 		private @Nullable SurfaceClaim ballastClaim = null;
@@ -322,42 +319,29 @@ public class RailwayModule extends ConfigurableWorldModule {
 			return groundWidth;
 		}
 
-		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			if (!ownGround || getOutlinePolygonXZ() == null) {
-				return emptyList();
-			} else {
-				return singletonList(getOutlinePolygonXZ());
-			}
-		}
-
 		/**
-		 * returns a claim for the track itself and a wider, low-priority claim for the ballast bed around it.
+		 * creates a claim for the track itself and a wider, low-priority claim for the ballast bed around it.
 		 * The ballast bed is only placed on the ground because it could otherwise extend beyond a bridge deck.
 		 */
 		@Override
-		public List<SurfaceClaim> getSurfaceClaims() {
+		protected List<SurfaceClaim> createSurfaceClaims() {
 
-			if (surfaceClaims == null) {
+			if (!ownGround) return List.of();
 
-				List<SurfaceClaim> claims = new ArrayList<>(super.getSurfaceClaims());
+			List<SurfaceClaim> claims = new ArrayList<>(super.createSurfaceClaims());
 
-				if (!claims.isEmpty() && SurfaceClaim.defaultSurfaceTypes(this).equals(List.of(GROUND_SURFACE_TYPE))) {
-					SimplePolygonXZ ballastPolygon = createBallastPolygon();
-					if (ballastPolygon != null) {
-						List<String> surfaceTypes = List.of(GROUND_SURFACE_TYPE);
-						boolean hasConnectors = claimsHaveConnectors(surfaceTypes);
-						ballastClaim = new SurfaceClaim(this, ballastPolygon, BALLAST_PRIORITY, surfaceTypes,
-								hasConnectors, hasConnectors ? getClaimReferences() : List.of());
-						claims.add(ballastClaim);
-					}
+			if (!claims.isEmpty() && SurfaceClaim.defaultSurfaceTypes(this).equals(List.of(GROUND_SURFACE_TYPE))) {
+				SimplePolygonXZ ballastPolygon = createBallastPolygon();
+				if (ballastPolygon != null) {
+					List<String> surfaceTypes = List.of(GROUND_SURFACE_TYPE);
+					boolean hasConnectors = claimsHaveConnectors(surfaceTypes);
+					ballastClaim = new SurfaceClaim(this, ballastPolygon, BALLAST_PRIORITY, surfaceTypes,
+							hasConnectors, hasConnectors ? getClaimReferences() : List.of());
+					claims.add(ballastClaim);
 				}
-
-				surfaceClaims = List.copyOf(claims);
-
 			}
 
-			return surfaceClaims;
+			return List.copyOf(claims);
 
 		}
 

@@ -11,13 +11,11 @@ import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.STRIP_FIT_HEIGHT;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 import org.osm2world.map_data.data.MapArea;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
-import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.math.shapes.SimplePolygonXZ;
 import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.scene.color.Color;
@@ -34,6 +32,7 @@ import org.osm2world.scene.texcoord.TexCoordSimpleFunction;
 import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.modules.common.AbstractModule;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 /**
  * adds pitches for various sports to the map
@@ -94,8 +93,8 @@ public class SportsModule extends AbstractModule {
 		protected abstract Material getFallbackPitchMaterial();
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			return List.of(getOutlinePolygonXZ());
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			return createOutlineClaims(Integer.MAX_VALUE);
 		}
 
 		@Override

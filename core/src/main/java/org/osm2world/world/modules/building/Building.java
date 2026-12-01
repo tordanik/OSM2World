@@ -243,11 +243,6 @@ public class Building extends CachingProceduralWorldObject implements AreaWorldO
 		lastBaseConnectorElevation = baseConnector.getPosXYZ().y;
 	}
 
-	@Override
-	public Collection<PolygonShapeXZ> getRawFootprint() {
-		return List.of(); // BuildingParts return their own footprint if necessary
-	}
-
 	public record NodeWithLevelAndHeights(
 			MapNode node, Integer level, double heightAboveGround, double ceilingHeightAboveGround
 	) {}

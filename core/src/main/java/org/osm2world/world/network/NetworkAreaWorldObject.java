@@ -1,11 +1,10 @@
 package org.osm2world.world.network;
 
-import java.util.Collection;
 import java.util.List;
 
 import org.osm2world.map_data.data.MapArea;
-import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.world.data.AbstractAreaWorldObject;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 public abstract class NetworkAreaWorldObject extends AbstractAreaWorldObject {
 
@@ -14,8 +13,8 @@ public abstract class NetworkAreaWorldObject extends AbstractAreaWorldObject {
 	}
 
 	@Override
-	public Collection<PolygonShapeXZ> getRawFootprint() {
-		return List.of(getOutlinePolygonXZ());
+	protected List<SurfaceClaim> createSurfaceClaims() {
+		return createOutlineClaims(Integer.MAX_VALUE);
 	}
 
 }

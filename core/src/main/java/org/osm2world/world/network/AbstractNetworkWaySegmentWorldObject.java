@@ -686,14 +686,22 @@ public abstract class AbstractNetworkWaySegmentWorldObject implements NetworkWay
 	private @Nullable List<SurfaceClaim> surfaceClaims = null;
 
 	@Override
-	public List<SurfaceClaim> getSurfaceClaims() {
+	public final List<SurfaceClaim> getSurfaceClaims() {
 		if (surfaceClaims == null) {
-			List<String> surfaceTypes = SurfaceClaim.defaultSurfaceTypes(this);
-			boolean hasConnectors = claimsHaveConnectors(surfaceTypes);
-			surfaceClaims = SurfaceClaim.createDefaultClaims(this, surfaceTypes, hasConnectors,
-					hasConnectors ? getClaimReferences() : List.of());
+			surfaceClaims = createSurfaceClaims();
 		}
 		return surfaceClaims;
+	}
+
+	/**
+	 * creates the claims for {@link #getSurfaceClaims()}.
+	 * By default, this is a claim for the entire {@link #getOutlinePolygonXZ()}.
+	 */
+	protected List<SurfaceClaim> createSurfaceClaims() {
+		List<String> surfaceTypes = SurfaceClaim.defaultSurfaceTypes(this);
+		boolean hasConnectors = claimsHaveConnectors(surfaceTypes);
+		return SurfaceClaim.createClaimIfPossible(this, getOutlinePolygonXZ(), Integer.MAX_VALUE,
+				surfaceTypes, hasConnectors, hasConnectors ? getClaimReferences() : List.of());
 	}
 
 	/**
@@ -704,15 +712,6 @@ public abstract class AbstractNetworkWaySegmentWorldObject implements NetworkWay
 	 */
 	protected List<Object> getClaimReferences() {
 		return List.of(segment.getStartNode(), segment.getEndNode());
-	}
-
-	@Override
-	public Collection<PolygonShapeXZ> getRawFootprint() {
-		if (getOutlinePolygonXZ() == null) {
-			return List.of();
-		} else {
-			return List.of(getOutlinePolygonXZ());
-		}
 	}
 
 	/**

@@ -9,7 +9,6 @@ import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseWidth
 import static org.osm2world.world.network.NetworkUtil.getConnectedNetworkSegments;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 import org.osm2world.map_data.data.MapArea;
@@ -18,7 +17,6 @@ import org.osm2world.map_data.data.MapNode;
 import org.osm2world.map_data.data.MapWaySegment;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
-import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.scene.material.Material;
 import org.osm2world.scene.material.MaterialOrRef;
@@ -33,6 +31,7 @@ import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
 import org.osm2world.world.network.JunctionNodeWorldObject;
 import org.osm2world.world.network.NetworkAreaWorldObject;
 import org.osm2world.world.network.VisibleConnectorNodeWorldObject;
+import org.osm2world.world.surfaces.SurfaceClaim;
 
 /**
  * places runways, helipads and various other features related to air travel
@@ -101,8 +100,8 @@ public class AerowayModule extends ConfigurableWorldModule {
 		}
 
 		@Override
-		public Collection<PolygonShapeXZ> getRawFootprint() {
-			return List.of(getOutlinePolygonXZ());
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			return createOutlineClaims(Integer.MAX_VALUE);
 		}
 
 		@Override

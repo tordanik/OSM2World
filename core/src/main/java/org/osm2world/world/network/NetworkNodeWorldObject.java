@@ -11,7 +11,6 @@ import javax.annotation.Nullable;
 import org.osm2world.map_data.data.MapNode;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
-import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.ConnectorGroup;
@@ -67,8 +66,8 @@ public abstract class NetworkNodeWorldObject<S extends NetworkWaySegmentWorldObj
 	public List<SurfaceClaim> getSurfaceClaims() {
 		if (surfaceClaims == null) {
 			boolean hasConnectors = supportsSurfaceTriangulation();
-			surfaceClaims = SurfaceClaim.createDefaultClaims(this, getCompatibleSurfaceTypes(), hasConnectors,
-					hasConnectors ? List.of(node) : List.of());
+			surfaceClaims = SurfaceClaim.createClaimIfPossible(this, getOutlinePolygonXZ(), Integer.MAX_VALUE,
+					getCompatibleSurfaceTypes(), hasConnectors, hasConnectors ? List.of(node) : List.of());
 		}
 		return surfaceClaims;
 	}
@@ -147,15 +146,6 @@ public abstract class NetworkNodeWorldObject<S extends NetworkWaySegmentWorldObj
 	 */
 	protected List<TriangleXYZ> getSurfaceTriangles() {
 		return getSurfaceClaims().stream().flatMap(c -> c.getTriangulationXYZ().stream()).toList();
-	}
-
-	@Override
-	public Collection<PolygonShapeXZ> getRawFootprint() {
-		if (getOutlinePolygonXZ() == null) {
-			return List.of();
-		} else {
-			return List.of(getOutlinePolygonXZ());
-		}
 	}
 
 	@Override
