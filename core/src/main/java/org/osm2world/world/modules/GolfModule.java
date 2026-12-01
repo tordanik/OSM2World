@@ -1,12 +1,10 @@
 package org.osm2world.world.modules;
 
 import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
 import static java.util.Collections.min;
 import static java.util.Comparator.comparingDouble;
 import static java.util.stream.Collectors.toList;
 import static org.osm2world.math.algorithms.TriangulationUtil.triangulate;
-import static org.osm2world.math.algorithms.TriangulationUtil.triangulationXZtoXYZ;
 import static org.osm2world.scene.color.Color.YELLOW;
 import static org.osm2world.scene.material.DefaultMaterials.*;
 import static org.osm2world.scene.mesh.LevelOfDetail.*;
@@ -15,6 +13,7 @@ import static org.osm2world.scene.texcoord.NamedTexCoordFunction.STRIP_WALL;
 import static org.osm2world.scene.texcoord.TexCoordUtil.texCoordLists;
 import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createTriangleStripBetween;
 import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.triangulateAreaBetween;
+import static org.osm2world.world.surfaces.SurfaceClaim.GROUND_SURFACE_TYPE;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,11 +27,10 @@ import org.osm2world.map_data.data.overlaps.MapOverlap;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.algorithms.JTSBufferUtil;
-import org.osm2world.math.algorithms.TriangulationUtil;
 import org.osm2world.math.shapes.*;
 import org.osm2world.scene.color.Color;
 import org.osm2world.scene.material.Material;
-import org.osm2world.world.connectors.ConnectorGroup;
+import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.GroundState;
 import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
@@ -194,7 +192,9 @@ public class GolfModule extends AbstractModule {
 
 		private final VectorXZ pinPosition;
 		private final SimplePolygonXZ pinHoleLoop;
-		private final ConnectorGroup pinConnectors;
+
+		private final SurfaceClaim greenClaim;
+		private final SurfaceClaim pinClaim;
 
 		private Green(MapArea area) {
 
@@ -231,14 +231,16 @@ public class GolfModule extends AbstractModule {
 
 			}
 
-			/* create circle around the hole */
+			/* create circle around the hole. */
 
 			pinHoleLoop = new SimplePolygonXZ(new CircleXZ(pinPosition, HOLE_RADIUS)
-					.vertices(HOLE_CIRCLE_VERTICES))
+					.vertices(HOLE_CIRCLE_VERTICES).stream().map(Connector::roundPos).toList())
 					.makeCounterclockwise();
 
-			pinConnectors = new ConnectorGroup();
-			pinConnectors.addConnectorsFor(pinHoleLoop.getVertexCollection(), area, GroundState.ON);
+			/* create surface claims */
+
+			greenClaim = new SurfaceClaim(this, getOutlinePolygonXZ(), 30, List.of(GROUND_SURFACE_TYPE), true, List.of());
+			pinClaim = new SurfaceClaim(this, pinHoleLoop, Integer.MAX_VALUE, List.of(GROUND_SURFACE_TYPE), true, List.of());
 
 		}
 
@@ -249,28 +251,13 @@ public class GolfModule extends AbstractModule {
 
 		@Override
 		protected List<SurfaceClaim> createSurfaceClaims() {
-			return createOutlineClaims(Integer.MAX_VALUE);
-		}
-
-		@Override
-		public ConnectorGroup getConnectors() {
-
-			ConnectorGroup connectors = new ConnectorGroup();
-
-			connectors.addAll(super.getConnectors());
-
-			if (pinConnectors != null) {
-				connectors.addAll(pinConnectors);
-			}
-
-			return connectors;
-
+			return greenClaim == null ? List.of() : List.of(greenClaim, pinClaim);
 		}
 
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
-			if (getTriangulationXZ().isEmpty()) return;
+			if (greenClaim == null || pinClaim == null) return;
 
 			/* render green surface */
 
@@ -282,26 +269,25 @@ public class GolfModule extends AbstractModule {
 				material = getSurfaceMaterial(surfaceValue, material, config);
 			}
 
-			List<TriangleXZ> trianglesXZ = getGreenTriangulation();
-			List<TriangleXYZ> triangles = triangulationXZtoXYZ(trianglesXZ,
-					v -> pinConnectors.getConnector(v) != null ? pinConnectors.getPosXYZ(v) : getPosXYZ(v));
+			List<TriangleXYZ> triangles = greenClaim.getTriangulationXYZ();
 
-			target.drawTriangles(material, triangles, GLOBAL_X_Z);
+			if (!triangles.isEmpty()) {
+				target.drawTriangles(material, triangles, GLOBAL_X_Z);
+			}
 
 			/* render pin */
 
+			if (pinClaim.getTriangulation().isEmpty()) return;
+
 			target.setCurrentLodRange(LOD3, LOD4);
 
-			PolygonXYZ upperHoleRing = pinConnectors.getPosXYZ(pinHoleLoop);
+			List<VectorXYZ> upperHoleRing = new ArrayList<>();
+			for (VectorXZ v : pinHoleLoop.vertices()) {
+				upperHoleRing.add(SurfaceClaim.getPosXYZ(List.of(pinClaim), v));
+			}
 
-			drawPin(target, pinPosition, upperHoleRing.vertices());
+			drawPin(target, pinPosition, upperHoleRing);
 
-		}
-
-		private List<TriangleXZ> getGreenTriangulation() {
-			List<SimplePolygonXZ> holes = new ArrayList<>(area.getPolygon().getHoles());
-			holes.add(pinHoleLoop);
-			return TriangulationUtil.triangulate(area.getPolygon().getOuter(), holes, emptyList());
 		}
 
 		private void drawPin(Target target, VectorXZ pos, List<VectorXYZ> upperHoleRing) {
@@ -312,7 +298,7 @@ public class GolfModule extends AbstractModule {
 
 			/* draw hole */
 
-			List<VectorXYZ> lowerHoleRing = upperHoleRing.stream().map(v -> v.y(holeBottomEle)).collect(toList());
+			List<VectorXYZ> lowerHoleRing = upperHoleRing.stream().map(v -> v.y(holeBottomEle)).toList();
 
 			List<VectorXYZ> vs = createTriangleStripBetween(lowerHoleRing, upperHoleRing);
 
