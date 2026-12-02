@@ -357,27 +357,6 @@ public final class GeometryUtil {
 	}
 
 	/**
-	 * returns a sequence of vectors at a distance above an original sequence
-	 *
-	 * @param sequence   original sequence
-	 * @param yDistance  distance in y direction between new and original sequence;
-	 *                   can be negative for creating a sequence below the original sequence.
-	 */
-	public static final List<VectorXYZ> sequenceAbove(
-			List<VectorXYZ> sequence, double yDistance) {
-
-		List<VectorXYZ> newSequence = new ArrayList<VectorXYZ>(sequence.size());
-
-		VectorXYZ undersideOffset = VectorXYZ.Y_UNIT.mult(yDistance);
-		for (VectorXYZ v : sequence) {
-			newSequence.add(v.add(undersideOffset));
-		}
-
-		return newSequence;
-
-	}
-
-	/**
 	 * returns a point on a line segment between pos1 and pos2,
 	 * with parameterized placement between the two end nodes.
 	 * For example, a parameter of 0.5 would return the center
