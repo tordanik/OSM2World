@@ -1,9 +1,9 @@
 package org.osm2world.world.modules;
 
-import static java.util.Arrays.asList;
 import static java.util.Collections.nCopies;
 import static org.osm2world.map_elevation.creation.EleConstraintEnforcer.ConstraintType.MAX;
 import static org.osm2world.math.VectorXYZ.Y_UNIT;
+import static org.osm2world.math.VectorXYZ.addYList;
 import static org.osm2world.scene.material.DefaultMaterials.*;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 import static org.osm2world.scene.texcoord.TexCoordUtil.texCoordLists;
@@ -22,7 +22,6 @@ import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.shapes.*;
-import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.GroundState;
 import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
@@ -105,7 +104,7 @@ public class WaterModule extends ConfigurableWorldModule {
 			implements ProceduralWorldObject {
 
 		public Waterway(MapWaySegment line) {
-			super(line, true);
+			super(line, false);
 		}
 
 		@Override
@@ -145,6 +144,11 @@ public class WaterModule extends ConfigurableWorldModule {
 		}
 
 		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
+		}
+
+		@Override
 		public void buildMeshesAndModels(Target target) {
 
 			//note: simply "extending" a river cannot work - unlike streets -
@@ -157,8 +161,8 @@ public class WaterModule extends ConfigurableWorldModule {
 
 			double depth = 1.0;
 
-			if (getGroundState() == GroundState.ABOVE
-					|| connectors.stream().anyMatch(Connector::isAttached)) {
+			if (getSurfaceClaims().stream().flatMap(c -> c.getPlacements().stream())
+					.anyMatch(p -> p.getSurfaceType().contains("bridge"))) {
 				depth = Math.min(depth, 0.95 * BridgeModule.BRIDGE_UNDERSIDE_HEIGHT);
 			}
 
@@ -172,30 +176,25 @@ public class WaterModule extends ConfigurableWorldModule {
 				List<VectorXYZ> rightWaterBorder = createLineBetween(
 						leftOutline, rightOutline, 0.95f);
 
-				modifyLineHeight(leftWaterBorder, -0.2 * depth);
-				modifyLineHeight(rightWaterBorder, -0.2 * depth);
+				leftWaterBorder = addYList(leftWaterBorder, -0.2 * depth);
+				rightWaterBorder = addYList(rightWaterBorder, -0.2 * depth);
 
 				List<VectorXYZ> leftGround = createLineBetween(
 						leftOutline, rightOutline, 0.35f);
 				List<VectorXYZ> rightGround = createLineBetween(
 						leftOutline, rightOutline, 0.65f);
 
-				modifyLineHeight(leftGround, -depth);
-				modifyLineHeight(rightGround, -depth);
+				leftGround = addYList(leftGround, -depth);
+				rightGround = addYList(rightGround, -depth);
 
 				/* render ground */
 
-				List<List<VectorXYZ>> strips = asList(
-					createTriangleStripBetween(
-							leftOutline, leftWaterBorder),
-					createTriangleStripBetween(
-							leftWaterBorder, leftGround),
-					createTriangleStripBetween(
-							leftGround, rightGround),
-					createTriangleStripBetween(
-							rightGround, rightWaterBorder),
-					createTriangleStripBetween(
-							rightWaterBorder, rightOutline)
+				List<List<VectorXYZ>> strips = List.of(
+					createTriangleStripBetween(leftOutline, leftWaterBorder),
+					createTriangleStripBetween(leftWaterBorder, leftGround),
+					createTriangleStripBetween(leftGround, rightGround),
+					createTriangleStripBetween(rightGround, rightWaterBorder),
+					createTriangleStripBetween(rightWaterBorder, rightOutline)
 				);
 
 				for (List<VectorXYZ> strip : strips) {
@@ -204,8 +203,7 @@ public class WaterModule extends ConfigurableWorldModule {
 
 				/* render water */
 
-				List<VectorXYZ> vs = createTriangleStripBetween(
-						leftWaterBorder, rightWaterBorder);
+				List<VectorXYZ> vs = createTriangleStripBetween(leftWaterBorder, rightWaterBorder);
 
 				target.drawTriangleStrip(WATER.get(config), vs, GLOBAL_X_Z);
 
@@ -228,10 +226,6 @@ public class WaterModule extends ConfigurableWorldModule {
 			return containedWithinRiverbank;
 		}
 
-		private static void modifyLineHeight(List<VectorXYZ> leftWaterBorder, double yMod) {
-			leftWaterBorder.replaceAll(vectorXYZ -> vectorXYZ.addY(yMod));
-		}
-
 	}
 
 	public class RiverJunction extends JunctionNodeWorldObject<Waterway>
@@ -239,6 +233,11 @@ public class WaterModule extends ConfigurableWorldModule {
 
 		public RiverJunction(MapNode node) {
 			super(node, Waterway.class);
+		}
+
+		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
 		}
 
 		@Override
