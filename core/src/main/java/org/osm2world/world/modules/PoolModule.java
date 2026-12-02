@@ -2,11 +2,13 @@ package org.osm2world.world.modules;
 
 import static java.util.Collections.nCopies;
 import static org.osm2world.math.VectorXYZ.Y_UNIT;
+import static org.osm2world.math.VectorXYZ.addYList;
 import static org.osm2world.math.algorithms.GeometryUtil.equallyDistributePointsAlong;
 import static org.osm2world.scene.color.Color.ORANGE;
 import static org.osm2world.scene.color.ColorNameDefinitions.CSS_COLORS;
 import static org.osm2world.scene.material.DefaultMaterials.*;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
+import static org.osm2world.util.ListUtil.getLast;
 import static org.osm2world.util.ValueParseUtil.parseColor;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseHeight;
 
@@ -16,8 +18,6 @@ import java.util.List;
 import org.osm2world.map_data.data.MapArea;
 import org.osm2world.map_data.data.MapWay;
 import org.osm2world.map_data.data.MapWaySegment;
-import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
-import org.osm2world.map_elevation.creation.ZeroInterpolator;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.shapes.*;
@@ -103,8 +103,7 @@ public class PoolModule extends AbstractModule {
 
 		private static final Color DEFAULT_COLOR = ORANGE;
 
-		/** cross-section of the pipe */
-		private static final ShapeXZ CROSS_SECTION_PIPE;
+		private static final PolylineXZ CROSS_SECTION_PIPE_OUTSIDE, CROSS_SECTION_PIPE_INSIDE;
 
 		/** cross-section of the water running down the pipe */
 		private static final ShapeXZ CROSS_SECTION_WATER;
@@ -119,13 +118,16 @@ public class PoolModule extends AbstractModule {
 
 			CircleXZ pipeCircle = new CircleXZ(new VectorXZ(0, height), height);
 
-			List<VectorXZ> crossSection = new ArrayList<VectorXZ>();
+			List<VectorXZ> lowerHalf = new ArrayList<>();
 
 			for (VectorXZ v : pipeCircle.vertices()) {
-				crossSection.add(new VectorXZ(v.x, v.z <= height ? v.z : height - (v.z - height)));
+				if (v.z <= height + 1e-6) {
+					lowerHalf.add(v);
+				}
 			}
 
-			CROSS_SECTION_PIPE = new PolylineXZ(crossSection);
+			CROSS_SECTION_PIPE_OUTSIDE = new PolylineXZ(lowerHalf);
+			CROSS_SECTION_PIPE_INSIDE = CROSS_SECTION_PIPE_OUTSIDE.reverse();
 
 			//find the lowest pipe vertices above the intended water line
 
@@ -147,22 +149,76 @@ public class PoolModule extends AbstractModule {
 		private final MapWaySegment primarySegment;
 		private final List<MapWaySegment> segments;
 
-		private final List<Connector> connectors;
+		private final List<VectorXYZ> path;
+		private final List<VectorXYZ> pillarTopPoints;
+
+		private final List<Connector> pillarConnectors;
+		private final Connector endConnector;
 
 		public WaterSlide(MapWaySegment primarySegment, List<MapWaySegment> segments) {
 
 			this.primarySegment = primarySegment;
 			this.segments = segments;
 
-			connectors = new ArrayList<>();
+			this.path = calculatePath();
+			this.endConnector = new Connector(getLast(path).xz(), getLast(segments).getEndNode(), GroundState.ON);
 
-			connectors.add(new Connector(segments.get(0).getStartNode().getPos(),
-					segments.get(0).getStartNode(), getGroundState()));
+			/* define connectors and upper points of pillars */
+
+			pillarTopPoints = new ArrayList<>();
+			pillarConnectors = new ArrayList<>();
+
+			for (VectorXYZ v : equallyDistributePointsAlong(PILLAR_DISTANCE, false, path)) {
+				pillarTopPoints.add(v);
+				pillarConnectors.add(new Connector(v.xz(), null, GroundState.ON));
+			}
+
+		}
+
+		/** calculates the path of the slide (with elevations relative to the final point) */
+		private List<VectorXYZ> calculatePath() {
+
+			/* construct the baseline */
+
+			List<VectorXZ> baseline = new ArrayList<>(segments.size() + 1);
+			baseline.add(segments.get(0).getStartNode().getPos());
+			segments.forEach(s -> baseline.add(s.getEndNode().getPos()));
+
+			/* calculate plausible elevations by assuming constant incline */
+
+			double totalLength = 0;
 
 			for (MapWaySegment segment : segments) {
-				connectors.add(new Connector(segment.getEndNode().getPos(),
-						segment.getEndNode(), getGroundState()));
+				totalLength += segment.getLineSegment().getLength();
 			}
+
+			double height = parseHeight(primarySegment.getTags(), (float)totalLength * 0.1f);
+
+			List<VectorXYZ> path = new ArrayList<>(baseline.size());
+
+			VectorXYZ previousVector = null;
+
+			for (VectorXZ v : baseline) {
+
+				VectorXYZ newPathVector;
+
+				if (previousVector == null) {
+
+					newPathVector = v.xyz(height);
+
+				} else {
+
+					newPathVector = v.xyz(previousVector.y
+							- previousVector.distanceToXZ(v) / totalLength * height);
+
+				}
+
+				path.add(newPathVector);
+				previousVector = newPathVector;
+
+			}
+
+			return path;
 
 		}
 
@@ -185,68 +241,30 @@ public class PoolModule extends AbstractModule {
 
 			material = material.makeSmooth().withColor(color);
 
-			/* construct the baseline */
+			/* update elevations */
 
-			List<VectorXYZ> baseline = new ArrayList<>(connectors.size());
+			double endEle = endConnector.getPosXYZ().y;
 
-			for (Connector connector : connectors) {
-				baseline.add(connector.getPosXYZ());
-			}
-
-			/* calculate plausible elevations by assuming constant incline */
-
-			double totalLength = 0;
-
-			for (MapWaySegment segment : segments) {
-				totalLength += segment.getLineSegment().getLength();
-			}
-
-			double height = parseHeight(primarySegment.getTags(), (float)totalLength * 0.1f);
-
-			List<VectorXYZ> path = new ArrayList<>(baseline.size());
-
-			VectorXYZ previousVector = null;
-
-			for (VectorXYZ v : baseline) {
-
-				VectorXYZ newPathVector;
-
-				if (previousVector == null) {
-
-					newPathVector = v.y(height);
-
-				} else {
-
-					newPathVector = v.y(previousVector.y
-							- v.distanceToXZ(previousVector) / totalLength * height);
-
-				}
-
-				path.add(newPathVector);
-				previousVector = newPathVector;
-
-			}
+			List<VectorXYZ> path = addYList(this.path, endEle);
+			List<VectorXYZ> pillarTopPoints = addYList(this.pillarTopPoints, endEle);
 
 			/* draw the pipe and water using extrusion */
 
 			List<VectorXYZ> up = nCopies(path.size(), Y_UNIT);
 
-			target.drawExtrudedShape(material, CROSS_SECTION_PIPE, path, up, null, null);
+			target.drawExtrudedShape(material, CROSS_SECTION_PIPE_OUTSIDE, path, up, null, null);
+			target.drawExtrudedShape(material, CROSS_SECTION_PIPE_INSIDE, path, up, null, null);
 			target.drawExtrudedShape(WATER.get(config), CROSS_SECTION_WATER, path, up, null, null);
 
 			/* draw supporting pillars */
 
-			for (VectorXYZ v : equallyDistributePointsAlong(PILLAR_DISTANCE, false, path)) {
+			for (int i = 0; i < pillarTopPoints.size(); i++) {
 
-				double bottomHeight = -0.5;
+				VectorXYZ top = pillarTopPoints.get(i);
+				VectorXYZ bottom = pillarConnectors.get(i).getPosXYZ().addY(-0.25);
 
-				if (!(config.terrainInterpolator().get() instanceof ZeroInterpolator)) {
-					// TODO use terrain height
-					bottomHeight = -100;
-				}
-
-				target.drawColumn(STEEL.get(config), null, v.y(bottomHeight),
-						v.y - bottomHeight, 0.15, 0.15, false, false);
+				target.drawColumn(STEEL.get(config), null, bottom,
+						top.y - bottom.y, 0.15, 0.15, false, false);
 
 			}
 
@@ -254,12 +272,9 @@ public class PoolModule extends AbstractModule {
 
 		@Override
 		public Iterable<Connector> getConnectors() {
+			List<Connector> connectors = new ArrayList<>(pillarConnectors);
+			connectors.add(endConnector);
 			return connectors;
-		}
-
-		@Override
-		public void defineEleConstraints(EleConstraintEnforcer enforcer) {
-			//no constraints (the waterslide elevation does not currently use the standard mechanism)
 		}
 
 		@Override
