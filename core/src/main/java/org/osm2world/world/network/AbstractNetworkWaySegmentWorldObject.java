@@ -16,7 +16,9 @@ import static org.osm2world.world.connectors.Connector.AttachmentProperties;
 import static org.osm2world.world.connectors.GroundState.*;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseInclineDirection;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import javax.annotation.Nullable;
 
@@ -30,14 +32,17 @@ import org.osm2world.math.BoundedObject;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.algorithms.GeometryUtil;
-import org.osm2world.math.shapes.*;
+import org.osm2world.math.shapes.AxisAlignedRectangleXZ;
+import org.osm2world.math.shapes.PolygonXYZ;
+import org.osm2world.math.shapes.PolylineXZ;
+import org.osm2world.math.shapes.SimplePolygonXZ;
 import org.osm2world.util.enums.UpDown;
 import org.osm2world.util.exception.InvalidGeometryException;
 import org.osm2world.world.connectors.AttachmentUtil;
 import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.ConnectorGroup;
 import org.osm2world.world.connectors.GroundState;
-import org.osm2world.world.data.AbstractAreaWorldObject;
+import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.data.WorldObject;
 import org.osm2world.world.modules.BridgeModule;
 import org.osm2world.world.modules.TunnelModule;
@@ -166,7 +171,7 @@ public abstract class AbstractNetworkWaySegmentWorldObject implements NetworkWay
 						&& overlap.type == MapOverlapType.INTERSECT) {
 
 					if (!(overlap.getOther(segment).getPrimaryRepresentation()
-							instanceof AbstractAreaWorldObject)) continue;
+							instanceof SurfaceAreaWorldObject)) continue;
 
 					MapOverlapWA overlapWA = (MapOverlapWA) overlap;
 

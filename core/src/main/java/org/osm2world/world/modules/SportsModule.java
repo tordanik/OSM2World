@@ -27,8 +27,8 @@ import org.osm2world.scene.model.InstanceParameters;
 import org.osm2world.scene.model.Model;
 import org.osm2world.scene.model.ModelInstance;
 import org.osm2world.scene.texcoord.TexCoordSimpleFunction;
-import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
+import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.modules.common.AbstractModule;
 import org.osm2world.world.surfaces.SurfaceClaim;
 
@@ -59,7 +59,7 @@ public class SportsModule extends AbstractModule {
 	/**
 	 * a pitch with markings for any sport
 	 */
-	static abstract class Pitch extends AbstractAreaWorldObject
+	static abstract class Pitch extends SurfaceAreaWorldObject
 			implements ProceduralWorldObject {
 
 		public Pitch(MapArea area) {

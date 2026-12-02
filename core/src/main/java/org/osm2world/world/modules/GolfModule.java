@@ -32,8 +32,8 @@ import org.osm2world.scene.color.Color;
 import org.osm2world.scene.material.Material;
 import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.GroundState;
-import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
+import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.modules.StreetFurnitureModule.Flagpole.StripedFlag;
 import org.osm2world.world.modules.SurfaceAreaModule.SurfaceArea;
 import org.osm2world.world.modules.common.AbstractModule;
@@ -89,7 +89,7 @@ public class GolfModule extends AbstractModule {
 
 	}
 
-	private class Bunker extends AbstractAreaWorldObject implements ProceduralWorldObject {
+	private class Bunker extends SurfaceAreaWorldObject implements ProceduralWorldObject {
 
 		public Bunker(MapArea area) {
 			super(area);
@@ -188,7 +188,7 @@ public class GolfModule extends AbstractModule {
 
 	}
 
-	private class Green extends AbstractAreaWorldObject implements ProceduralWorldObject {
+	private class Green extends SurfaceAreaWorldObject implements ProceduralWorldObject {
 
 		private final VectorXZ pinPosition;
 		private final SimplePolygonXZ pinHoleLoop;

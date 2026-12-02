@@ -24,8 +24,8 @@ import org.osm2world.scene.material.MaterialOrRef;
 import org.osm2world.scene.material.TextureDataDimensions;
 import org.osm2world.scene.texcoord.GlobalXZTexCoordFunction;
 import org.osm2world.scene.texcoord.TexCoordFunction;
-import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
+import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.modules.common.ConfigurableWorldModule;
 import org.osm2world.world.modules.common.WorldModuleGeometryUtil;
 import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
@@ -93,7 +93,7 @@ public class AerowayModule extends ConfigurableWorldModule {
 		}
 	}
 
-	public class Helipad extends AbstractAreaWorldObject
+	public class Helipad extends SurfaceAreaWorldObject
 			implements ProceduralWorldObject {
 
 		protected Helipad(MapArea area) {

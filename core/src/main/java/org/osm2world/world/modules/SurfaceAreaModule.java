@@ -1,27 +1,22 @@
 package org.osm2world.world.modules;
 
 import static org.osm2world.map_data.creation.EmptyTerrainBuilder.EMPTY_SURFACE_VALUE;
-import static org.osm2world.map_elevation.creation.EleConstraintEnforcer.ConstraintType.MIN;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
-import static org.osm2world.world.connectors.GroundState.ABOVE;
-import static org.osm2world.world.connectors.GroundState.BELOW;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.osm2world.conversion.O2WConfig;
 import org.osm2world.map_data.data.MapArea;
 import org.osm2world.map_data.data.Tag;
 import org.osm2world.map_data.data.TagSet;
-import org.osm2world.map_data.data.overlaps.MapOverlap;
-import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
 import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.scene.material.DefaultMaterials;
 import org.osm2world.scene.material.Material;
-import org.osm2world.util.FaultTolerantIterationUtil;
-import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.GroundState;
-import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
+import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.modules.common.AbstractModule;
 import org.osm2world.world.surfaces.SurfaceClaim;
 
@@ -79,7 +74,7 @@ public class SurfaceAreaModule extends AbstractModule {
 
 	}
 
-	public static class SurfaceArea extends AbstractAreaWorldObject
+	public static class SurfaceArea extends SurfaceAreaWorldObject
 			implements ProceduralWorldObject {
 
 		private final String surface;
@@ -110,43 +105,6 @@ public class SurfaceAreaModule extends AbstractModule {
 					target.drawTriangles(material, triangles, GLOBAL_X_Z);
 				}
 
-			}
-
-		}
-
-		@Override
-		public void defineEleConstraints(EleConstraintEnforcer enforcer) {
-
-			super.defineEleConstraints(enforcer);
-
-			/* add vertical distance to connectors above and below */
-
-			for (MapOverlap<?, ?> overlap : area.getOverlaps()) {
-			FaultTolerantIterationUtil.forEach(overlap.getOther(area).getRepresentations(),  otherWO -> {
-
-				for (Connector connector : otherWO.getConnectors()) {
-
-					Connector ownConnector = getConnectors().getConnector(connector.pos);
-
-					if (ownConnector == null) continue;
-
-					if (connector.groundState == ABOVE) {
-
-						enforcer.requireVerticalDistance(
-								MIN, 1,
-								connector, ownConnector); //TODO actual clearing
-
-					} else if (connector.groundState == BELOW) {
-
-						enforcer.requireVerticalDistance(
-								MIN, 10,
-								ownConnector, connector); //TODO actual clearing
-
-					}
-
-				}
-
-			});
 			}
 
 		}

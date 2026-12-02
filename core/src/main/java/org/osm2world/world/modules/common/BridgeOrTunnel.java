@@ -9,17 +9,14 @@ import static org.osm2world.world.connectors.GroundState.ON;
 
 import java.util.List;
 
-import org.osm2world.map_data.data.MapAreaSegment;
 import org.osm2world.map_data.data.MapElement;
 import org.osm2world.map_data.data.overlaps.MapIntersectionWW;
 import org.osm2world.map_data.data.overlaps.MapOverlap;
-import org.osm2world.map_data.data.overlaps.MapOverlapType;
 import org.osm2world.map_data.data.overlaps.MapOverlapWA;
 import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.shapes.SimplePolygonXZ;
 import org.osm2world.world.connectors.Connector;
-import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.data.WaySegmentWorldObject;
 import org.osm2world.world.data.WorldObject;
@@ -94,46 +91,6 @@ public interface BridgeOrTunnel extends WaySegmentWorldObject, ProceduralWorldOb
 				}
 
 			} else if (overlap instanceof MapOverlapWA overlapWA) {
-
-				/*
-				 * require minimum distance at intersection points
-				 * (these have been inserted into this segment,
-				 * but not into the area)
-				 */
-
-				if (overlap.type == MapOverlapType.INTERSECT
-						&& otherWO instanceof AbstractAreaWorldObject otherAAWO) {
-
-					for (int i = 0; i < overlapWA.getIntersectionPositions().size(); i++) {
-
-						VectorXZ pos =
-								overlapWA.getIntersectionPositions().get(i);
-						MapAreaSegment areaSegment =
-								overlapWA.getIntersectingAreaSegments().get(i);
-
-						Connector thisConn = getPrimaryRep().getConnectors()
-								.getConnector(pos);
-
-						Connector base1 = otherAAWO.getConnectors()
-								.getConnector(areaSegment.getStartNode().getPos());
-						Connector base2 = otherAAWO.getConnectors()
-								.getConnector(areaSegment.getEndNode().getPos());
-
-						if (thisConn != null && base1 != null && base2 != null) {
-
-							if (thisIsUpper) {
-								enforcer.requireVerticalDistance(MIN, distance,
-										thisConn, base1, base2);
-							} else {
-								enforcer.requireVerticalDistance(MAX, -distance,
-										thisConn, base1, base2);
-							}
-
-						}
-
-					}
-
-				}
 
 				/*
 				 * require minimum distance to the area's connectors.

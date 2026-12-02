@@ -23,8 +23,8 @@ import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.shapes.*;
 import org.osm2world.world.connectors.GroundState;
-import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
+import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.modules.common.ConfigurableWorldModule;
 import org.osm2world.world.modules.common.WorldModuleParseUtil;
 import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
@@ -293,7 +293,7 @@ public class WaterModule extends ConfigurableWorldModule {
 
 	}
 
-	public class AreaFountain extends AbstractAreaWorldObject
+	public class AreaFountain extends SurfaceAreaWorldObject
 			implements ProceduralWorldObject {
 
 		public AreaFountain(MapArea area) {

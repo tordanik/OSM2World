@@ -23,8 +23,8 @@ import org.osm2world.scene.mesh.LODRange;
 import org.osm2world.scene.model.InstanceParameters;
 import org.osm2world.scene.model.Model;
 import org.osm2world.scene.model.ModelInstance;
-import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
+import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.modules.common.AbstractModule;
 import org.osm2world.world.surfaces.SurfaceClaim;
 
@@ -53,7 +53,7 @@ public class ParkingModule extends AbstractModule {
 		}
 	}
 
-	class SurfaceParking extends AbstractAreaWorldObject
+	class SurfaceParking extends SurfaceAreaWorldObject
 			implements ProceduralWorldObject {
 
 		final List<MapArea> parkingSpaces = new ArrayList<>();
@@ -117,11 +117,8 @@ public class ParkingModule extends AbstractModule {
 					// determine direction (with some randomness)
 					VectorXZ pos = bbox.getCenter().add(direction.mult(-0.2 + random.nextDouble(0.4)));
 
-					// determine elevation
-					double ele = getEleAt(pos);
-
 					target.addSubModel(new ModelInstance(carModel, new InstanceParameters(
-							pos.xyz(ele), direction.angle(), carColor, new LODRange(LOD3, LOD4))));
+							getPosXYZ(pos), direction.angle(), carColor, new LODRange(LOD3, LOD4))));
 
 				}
 			}

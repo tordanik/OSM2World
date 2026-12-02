@@ -24,8 +24,8 @@ import org.osm2world.scene.color.Color;
 import org.osm2world.scene.material.Material;
 import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.GroundState;
-import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
+import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.data.WaySegmentWorldObject;
 import org.osm2world.world.modules.common.ConfigurableWorldModule;
 import org.osm2world.world.surfaces.SurfaceClaim;
@@ -125,7 +125,7 @@ public class PoolModule extends ConfigurableWorldModule {
 
 	}
 
-	public class Pool extends AbstractAreaWorldObject
+	public class Pool extends SurfaceAreaWorldObject
 			implements ProceduralWorldObject {
 
 		public Pool(MapArea area) {

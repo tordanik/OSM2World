@@ -47,10 +47,10 @@ import org.osm2world.scene.model.InstanceParameters;
 import org.osm2world.scene.model.Model;
 import org.osm2world.scene.model.ModelInstance;
 import org.osm2world.world.connectors.AttachmentSurface;
-import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.NoOutlineNodeWorldObject;
 import org.osm2world.world.data.NodeModelInstance;
 import org.osm2world.world.data.ProceduralWorldObject;
+import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.modules.common.AbstractModule;
 import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
 import org.osm2world.world.surfaces.SurfaceClaim;
@@ -1130,7 +1130,7 @@ public class BarrierModule extends AbstractModule {
 
 	}
 
-	public class DenseShrubbery extends AbstractAreaWorldObject implements ProceduralWorldObject {
+	public class DenseShrubbery extends SurfaceAreaWorldObject implements ProceduralWorldObject {
 
 		/** the shrubbery:shape=* value. Only "box" is supported at the moment. */
 		private static enum ShrubberyShape { BOX }
@@ -1141,6 +1141,11 @@ public class BarrierModule extends AbstractModule {
 		public DenseShrubbery(MapArea area) {
 			super(area);
 			this.height = parseHeight(area.getTags(), 0.7);
+		}
+
+		@Override
+		protected List<SurfaceClaim> createSurfaceClaims() {
+			return createOutlineClaims(Integer.MAX_VALUE);
 		}
 
 		@Override
