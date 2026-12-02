@@ -1,7 +1,5 @@
 package org.osm2world.world.modules;
 
-import static java.lang.Double.isFinite;
-import static java.lang.Math.abs;
 import static java.lang.Math.cos;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
@@ -218,7 +216,7 @@ public class SportsModule extends AbstractModule {
 			@Override
 			public List<VectorXZ> apply(List<VectorXYZ> vs) {
 
-				List<VectorXZ> result = new ArrayList<VectorXZ>(vs.size());
+				List<VectorXZ> result = new ArrayList<>(vs.size());
 
 				for (VectorXYZ vOriginal : vs) {
 
@@ -378,30 +376,20 @@ public class SportsModule extends AbstractModule {
 			PitchTexFunction texFunction = layers.isEmpty() ? null
 					: configureTexFunction(area.getOuterPolygon(), layers.get(layers.size() - 1).baseColorTexture.dimensions());
 
-			//TODO: support this feature when elevation is enabled
+			if (texFunction != null) {
 
-			boolean renderNet = true;
-			double ele = Double.NaN;
+				VectorXZ postPositionA_XZ = texFunction.getOrigin()
+						.add(texFunction.getLongSide().mult(0.5));
 
-			for (VectorXYZ v : getOutlinePolygon().outer().vertices()) {
-				if (!isFinite(ele)) { ele = v.y; }
-				if (abs(v.y - ele) > 0.01) {
-					renderNet = false;
-					break;
-				}
-			}
-
-			if (texFunction != null && renderNet) {
-
-				VectorXYZ postPositionA = texFunction.getOrigin()
-						.add(texFunction.getLongSide().mult(0.5)).xyz(ele);
-
-				VectorXYZ postPositionB = postPositionA.add(texFunction.getShortSide());
+				VectorXZ postPositionB_XZ = postPositionA_XZ.add(texFunction.getShortSide());
 
 				VectorXZ shortSideNormalized = texFunction.getShortSide().normalize();
 
-				postPositionA = postPositionA.add(shortSideNormalized.invert());
-				postPositionB = postPositionB.add(shortSideNormalized);
+				postPositionA_XZ = postPositionA_XZ.add(shortSideNormalized.invert());
+				postPositionB_XZ = postPositionB_XZ.add(shortSideNormalized);
+
+				VectorXYZ postPositionA = this.getPosXYZ(postPositionA_XZ.xz());
+				VectorXYZ postPositionB = this.getPosXYZ(postPositionB_XZ.xz());
 
 				/* add two posts */
 
@@ -415,8 +403,8 @@ public class SportsModule extends AbstractModule {
 
 				final int numInterpolatedPoints = 20;
 
-				List<VectorXYZ> netBottom = new ArrayList<VectorXYZ>();
-				List<VectorXYZ> netTop = new ArrayList<VectorXYZ>();
+				List<VectorXYZ> netBottom = new ArrayList<>();
+				List<VectorXYZ> netTop = new ArrayList<>();
 
 				for (int i = 0; i < numInterpolatedPoints; i++) {
 
@@ -431,8 +419,8 @@ public class SportsModule extends AbstractModule {
 
 				}
 
-				List<VectorXYZ> verticesNet = new ArrayList<VectorXYZ>();
-				List<VectorXYZ> verticesNetBack = new ArrayList<VectorXYZ>();
+				List<VectorXYZ> verticesNet = new ArrayList<>();
+				List<VectorXYZ> verticesNetBack = new ArrayList<>();
 
 				for (int i = 0; i < numInterpolatedPoints; i++) {
 
