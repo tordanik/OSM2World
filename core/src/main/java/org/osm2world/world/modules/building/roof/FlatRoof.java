@@ -11,6 +11,8 @@ import org.osm2world.math.VectorXZ;
 import org.osm2world.math.shapes.LineSegmentXZ;
 import org.osm2world.math.shapes.PolygonWithHolesXZ;
 import org.osm2world.scene.material.Material;
+import org.osm2world.scene.texcoord.GlobalXZTexCoordFunction;
+import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.modules.building.BuildingPart;
 
 public class FlatRoof extends HeightfieldRoof {
@@ -42,6 +44,11 @@ public class FlatRoof extends HeightfieldRoof {
 	@Override
 	public Double getRoofHeightAt_noInterpolation(VectorXZ pos) {
 		return 0.0;
+	}
+
+	@Override
+	public void renderTo(ProceduralWorldObject.Target target, double baseEle) {
+		target.drawTriangles(material, getRoofTriangles(baseEle), GlobalXZTexCoordFunction.alignedWith(getPolygon()));
 	}
 
 }

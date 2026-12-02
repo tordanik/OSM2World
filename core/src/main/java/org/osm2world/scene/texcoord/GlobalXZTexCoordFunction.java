@@ -1,6 +1,8 @@
 package org.osm2world.scene.texcoord;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import javax.annotation.Nullable;
@@ -8,6 +10,8 @@ import javax.annotation.Nullable;
 import org.osm2world.math.Angle;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
+import org.osm2world.math.shapes.LineSegmentXZ;
+import org.osm2world.math.shapes.ShapeXZ;
 import org.osm2world.scene.material.TextureDataDimensions;
 
 /**
@@ -21,6 +25,14 @@ public record GlobalXZTexCoordFunction(@Nullable Angle rotateAngle) implements T
 
 	public GlobalXZTexCoordFunction() {
 		this(null);
+	}
+
+	/** aligns rotation with the longest segment of a shape */
+	public static GlobalXZTexCoordFunction alignedWith(ShapeXZ shape) {
+		var longestSegment = Collections.max(shape.getSegments(),
+				Comparator.comparingDouble(LineSegmentXZ::getLength));
+		var angle = Angle.ofRadians(longestSegment.getDirection().angle());
+		return new GlobalXZTexCoordFunction(angle);
 	}
 
 	@Override

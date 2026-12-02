@@ -36,11 +36,13 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.osm2world.conversion.O2WConfig;
 import org.osm2world.map_data.data.*;
 import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
+import org.osm2world.math.Angle;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.algorithms.TriangleSurfaceUtil;
 import org.osm2world.math.shapes.*;
 import org.osm2world.scene.material.*;
+import org.osm2world.scene.texcoord.GlobalXZTexCoordFunction;
 import org.osm2world.scene.texcoord.StripCoordinates;
 import org.osm2world.scene.texcoord.StripPositionTexCoordFunction;
 import org.osm2world.scene.texcoord.TexCoordFunction;
@@ -686,7 +688,9 @@ public class RoadModule extends ConfigurableWorldModule {
 
 			List<TriangleXYZ> trianglesXYZ = usesSurfaceTriangulation() ? getSurfaceTriangles() : getTriangulation();
 
-			target.drawTriangles(material, trianglesXYZ, GLOBAL_X_Z);
+			Angle textureAngle = Angle.ofRadians(startPos.angleTo(endPos));
+
+			target.drawTriangles(material, trianglesXYZ, new GlobalXZTexCoordFunction(textureAngle));
 
 		}
 

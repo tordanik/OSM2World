@@ -15,6 +15,7 @@ import org.osm2world.map_data.data.MapArea;
 import org.osm2world.map_data.data.MapData;
 import org.osm2world.map_data.data.MapNode;
 import org.osm2world.map_data.data.MapWaySegment;
+import org.osm2world.math.Angle;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.shapes.TriangleXYZ;
@@ -86,7 +87,7 @@ public class AerowayModule extends ConfigurableWorldModule {
 	 */
 	private static MaterialOrRef getSurfaceForNode(MapNode node) {
 		if (node.getTags().containsKey("surface")) {
-			return getSurfaceMaterial(node.getTags().getValue("surface"), null);
+			return getSurfaceMaterialRef(node.getTags().getValue("surface"));
 		} else {
 			return getConnectedNetworkSegments(node, AerowaySegment.class, null).get(0).getSurface();
 		}
@@ -278,7 +279,9 @@ public class AerowayModule extends ConfigurableWorldModule {
 
 			Material material = getSurfaceForNode(node).get(config);
 
-			target.drawTriangles(material, getTriangulation(), GLOBAL_X_Z);
+			Angle textureAngle = Angle.ofRadians(startPos.angleTo(endPos));
+
+			target.drawTriangles(material, getTriangulation(), new GlobalXZTexCoordFunction(textureAngle));
 
 		}
 

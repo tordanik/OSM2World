@@ -1,16 +1,19 @@
 package org.osm2world.world.modules.building;
 
-import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 import static org.osm2world.world.data.ProceduralWorldObject.Target;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 import org.osm2world.math.algorithms.TriangulationUtil;
+import org.osm2world.math.shapes.LineSegmentXZ;
 import org.osm2world.math.shapes.PolygonWithHolesXZ;
 import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.math.shapes.TriangleXZ;
 import org.osm2world.scene.material.Material;
+import org.osm2world.scene.texcoord.GlobalXZTexCoordFunction;
 
 /** the underside of a {@link BuildingPart} */
 class BuildingBottom {
@@ -37,7 +40,11 @@ class BuildingBottom {
 				.map(t -> t.makeClockwise().xyz(floorEle))
 				.toList();
 
-		target.drawTriangles(material, trianglesXYZ, GLOBAL_X_Z);
+		var longestSegment = Collections.max(polygon.getOuter().getSegments(),
+				Comparator.comparingDouble(LineSegmentXZ::getLength));
+		var texCoordFunction = GlobalXZTexCoordFunction.alignedWith(polygon);
+
+		target.drawTriangles(material, trianglesXYZ, texCoordFunction);
 
 	}
 

@@ -118,16 +118,10 @@ abstract public class HeightfieldRoof extends Roof {
 
 	@Override
 	public void renderTo(Target target, double baseEle) {
-
-		List<TriangleXYZ> trianglesXYZ = getRoofTriangles(baseEle);
-
-		/* draw triangles */
-
-		target.drawTriangles(material, trianglesXYZ, SLOPED_TRIANGLES);
-
+		target.drawTriangles(material, getRoofTriangles(baseEle), SLOPED_TRIANGLES);
 	}
 
-	private List<TriangleXYZ> getRoofTriangles(double baseEle) {
+	protected List<TriangleXYZ> getRoofTriangles(double baseEle) {
 
 		/* subtract rooftop areas (parking, helipads, pools, etc.) from the roof polygon */
 

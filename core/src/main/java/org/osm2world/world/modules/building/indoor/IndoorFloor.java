@@ -2,7 +2,6 @@ package org.osm2world.world.modules.building.indoor;
 
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singleton;
-import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -13,6 +12,7 @@ import org.osm2world.math.shapes.PolygonShapeXZ;
 import org.osm2world.math.shapes.PolygonWithHolesXZ;
 import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.scene.material.Material;
+import org.osm2world.scene.texcoord.GlobalXZTexCoordFunction;
 import org.osm2world.world.connectors.AttachmentSurface;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.modules.building.BuildingPart;
@@ -83,7 +83,7 @@ public class IndoorFloor {
 
     		List<TriangleXYZ> trianglesXYZ = triangulateFloorPolygons(polygons);
 
-            target.drawTriangles(material, trianglesXYZ, GLOBAL_X_Z);
+            target.drawTriangles(material, trianglesXYZ, GlobalXZTexCoordFunction.alignedWith(polygon));
 
         }
     }

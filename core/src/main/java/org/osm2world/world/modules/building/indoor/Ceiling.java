@@ -1,7 +1,6 @@
 package org.osm2world.world.modules.building.indoor;
 
 import static java.util.stream.Collectors.toList;
-import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -15,6 +14,7 @@ import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.math.shapes.TriangleXZ;
 import org.osm2world.output.CommonTarget;
 import org.osm2world.scene.material.Material;
+import org.osm2world.scene.texcoord.GlobalXZTexCoordFunction;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.modules.building.BuildingPart;
 
@@ -60,7 +60,7 @@ public class Ceiling {
                 .collect(toList());
 
         target.setCurrentAttachmentTypes(buildingPart, "ceiling" + this.level);
-        target.drawTriangles(material, trianglesXYZ, GLOBAL_X_Z);
+        target.drawTriangles(material, trianglesXYZ, GlobalXZTexCoordFunction.alignedWith(polygon));
         target.setCurrentAttachmentTypes(null);
     }
 
