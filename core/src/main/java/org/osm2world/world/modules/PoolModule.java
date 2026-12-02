@@ -1,6 +1,7 @@
 package org.osm2world.world.modules;
 
 import static java.util.Collections.nCopies;
+import static java.util.stream.Collectors.toSet;
 import static org.osm2world.math.VectorXYZ.Y_UNIT;
 import static org.osm2world.math.VectorXYZ.addYList;
 import static org.osm2world.math.algorithms.GeometryUtil.equallyDistributePointsAlong;
@@ -12,12 +13,10 @@ import static org.osm2world.util.ListUtil.getLast;
 import static org.osm2world.util.ValueParseUtil.parseColor;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseHeight;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
 
-import org.osm2world.map_data.data.MapArea;
-import org.osm2world.map_data.data.MapWay;
-import org.osm2world.map_data.data.MapWaySegment;
+import org.osm2world.map_data.data.*;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.math.shapes.*;
@@ -28,32 +27,101 @@ import org.osm2world.world.connectors.GroundState;
 import org.osm2world.world.data.AbstractAreaWorldObject;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.data.WaySegmentWorldObject;
-import org.osm2world.world.modules.common.AbstractModule;
+import org.osm2world.world.modules.common.ConfigurableWorldModule;
 import org.osm2world.world.surfaces.SurfaceClaim;
 
 /**
  * adds swimming pools and water parks to the world
  */
-public class PoolModule extends AbstractModule {
+public class PoolModule extends ConfigurableWorldModule {
 
 	@Override
+	public void applyTo(MapData mapData) {
+
+		for (MapArea area : mapData.getMapAreas()) {
+			applyToArea(area);
+		}
+
+		List<MapWay> waterslideWays = mapData.getMapWays().stream()
+				.filter(w -> w.getTags().contains("attraction", "water_slide"))
+				.toList();
+
+		for (List<MapWay> chain : findWaterSlideChains(waterslideWays)) {
+
+			List<MapWaySegment> segments = chain.stream()
+					.flatMap(w -> w.getWaySegments().stream())
+					.toList();
+
+			WaterSlide waterSlide = new WaterSlide(segments.get(0), segments);
+			segments.forEach(s -> s.addRepresentation(waterSlide));
+
+		}
+
+	}
+
 	protected void applyToArea(MapArea area) {
 		if (area.getTags().contains("leisure", "swimming_pool")) {
 			area.addRepresentation(new Pool(area));
 		}
 	}
 
-	@Override
-	protected void applyToWay(MapWay way) {
+	/**
+	 * combines water slide ways into non-branching chains.
+	 * Assumes that ways belonging to the same slide are oriented in the same direction.
+	 *
+	 * @return  chains of ways, each ordered from the start to the end of the slide
+	 */
+	static List<List<MapWay>> findWaterSlideChains(List<MapWay> waterslideWays) {
 
-		if (way.getTags().contains("attraction", "water_slide")) {
+		Map<MapNode, List<MapWay>> waysByStartNode = new HashMap<>();
+		Map<MapNode, List<MapWay>> waysByEndNode = new HashMap<>();
 
-			List<MapWaySegment> segments = way.getWaySegments();
+		for (MapWay way : waterslideWays) {
+			waysByStartNode.computeIfAbsent(way.getNodes().get(0), n -> new ArrayList<>()).add(way);
+			waysByEndNode.computeIfAbsent(getLast(way.getNodes()), n -> new ArrayList<>()).add(way);
+		}
 
-			WaterSlide waterSlide = new WaterSlide(segments.get(0), segments);
-			segments.forEach(s -> s.addRepresentation(waterSlide));
+		/* returns the unique way continuing the chain at the end of a way, or null */
+		Function<MapWay, MapWay> getSuccessor = way -> {
+			MapNode node = getLast(way.getNodes());
+			List<MapWay> starting = waysByStartNode.getOrDefault(node, List.of());
+			List<MapWay> ending = waysByEndNode.getOrDefault(node, List.of());
+			if (starting.size() == 1 && ending.size() == 1 && starting.get(0) != way) {
+				return starting.get(0);
+			} else {
+				return null;
+			}
+		};
+
+		Set<MapWay> successors = waterslideWays.stream()
+				.map(getSuccessor).filter(Objects::nonNull)
+				.collect(toSet());
+
+		/* build chains from each way which doesn't have a predecessor.
+		 * Ways that are part of a closed loop are handled afterward, starting at an arbitrary way. */
+
+		List<List<MapWay>> result = new ArrayList<>();
+		Set<MapWay> handledWays = new HashSet<>();
+
+		List<MapWay> startCandidates = new ArrayList<>();
+		waterslideWays.stream().filter(w -> !successors.contains(w)).forEach(startCandidates::add);
+		startCandidates.addAll(waterslideWays);
+
+		for (MapWay startWay : startCandidates) {
+
+			if (handledWays.contains(startWay)) continue;
+
+			List<MapWay> chain = new ArrayList<>();
+
+			for (MapWay way = startWay; way != null && handledWays.add(way); way = getSuccessor.apply(way)) {
+				chain.add(way);
+			}
+
+			result.add(chain);
 
 		}
+
+		return result;
 
 	}
 
