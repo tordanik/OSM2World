@@ -245,7 +245,6 @@ class O2WConverterImpl {
 						new BridgeModule(),
 						new TunnelModule(),
 						new SurfaceAreaModule(),
-						new InvisibleModule(),
 						new IndoorModule()
 				)
 				.filter(m -> !excludedModules.contains(m.getClass().getSimpleName()))
