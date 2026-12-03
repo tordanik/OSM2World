@@ -573,7 +573,7 @@ public final class GeometryUtil {
 	 * 2D version of {@link #equallyDistributePointsAlong(double, boolean, List)}
 	 */
 	public static List<VectorXZ> equallyDistributePointsAlong(
-			double preferredDistance, boolean pointsAtStartAndEnd, PolylineXZ polyline) {
+			double preferredDistance, boolean pointsAtStartAndEnd, PolylineShapeXZ polyline) {
 		List<VectorXYZ> pointsXYZ = polyline.vertices().stream().map(it -> it.xyz(0)).toList();
 		List<VectorXYZ> resultXYZ = equallyDistributePointsAlong(preferredDistance, pointsAtStartAndEnd, pointsXYZ);
 		return resultXYZ.stream().map(VectorXYZ::xz).toList();

@@ -19,6 +19,7 @@ import static org.osm2world.scene.mesh.LevelOfDetail.*;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.STRIP_WALL;
 import static org.osm2world.util.ValueParseUtil.parseColor;
+import static org.osm2world.world.connectors.Connector.AttachmentProperties;
 import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createTriangleStripBetween;
 import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createVerticalTriangleStrip;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseHeight;
@@ -47,10 +48,10 @@ import org.osm2world.scene.model.InstanceParameters;
 import org.osm2world.scene.model.Model;
 import org.osm2world.scene.model.ModelInstance;
 import org.osm2world.world.connectors.AttachmentSurface;
-import org.osm2world.world.data.NoOutlineNodeWorldObject;
-import org.osm2world.world.data.NodeModelInstance;
-import org.osm2world.world.data.ProceduralWorldObject;
-import org.osm2world.world.data.SurfaceAreaWorldObject;
+import org.osm2world.world.connectors.AttachmentUtil;
+import org.osm2world.world.connectors.Connector;
+import org.osm2world.world.connectors.GroundState;
+import org.osm2world.world.data.*;
 import org.osm2world.world.modules.common.AbstractModule;
 import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
 import org.osm2world.world.surfaces.SurfaceClaim;
@@ -899,13 +900,27 @@ public class BarrierModule extends AbstractModule {
 
 	}
 
-	public class BollardRow extends AbstractNetworkWaySegmentWorldObject {
+	public class BollardRow implements WaySegmentWorldObject, ProceduralWorldObject {
 
+		private final MapWaySegment segment;
 		private final Model bollardModel;
+		private final List<Connector> connectors;
 
 		public BollardRow(MapWaySegment segment) {
-			super(segment);
+
+			this.segment = segment;
 			this.bollardModel = createBollardModel(segment.getTags());
+
+			var ap = new AttachmentProperties(AttachmentUtil.getCompatibleSurfaceTypes(segment), 0, false);
+
+			//TODO: support bollard_count or a similar tag
+			List<VectorXZ> bollardPositions = equallyDistributePointsAlong(2, true, segment.getLineSegment());
+
+			connectors = bollardPositions.stream()
+					.map(p -> new Connector(p, null, GroundState.ON,
+							ap, this))
+					.toList();
+
 		}
 
 		public static boolean fits(TagSet tags) {
@@ -913,34 +928,25 @@ public class BarrierModule extends AbstractModule {
 		}
 
 		@Override
-		public List<Mesh> buildMeshes() {
-			return emptyList(); // all meshes are in sub-models
+		public MapWaySegment getPrimaryMapElement() {
+			return segment;
 		}
 
 		@Override
-		public List<ModelInstance> getSubModels() {
-
-			//TODO connect the bollards to the ground independently
-
-			//TODO: bollard_count or similar tag exists? create "Bollards" rep.
-			//just as lift gates etc, this should use the line.getRightNormal and the road width
-
-			List<VectorXYZ> bollardPositions = equallyDistributePointsAlong(2, false, getCenterline());
-
-			return bollardPositions.stream()
-					.map(base -> new ModelInstance(bollardModel, new InstanceParameters(base, 0)))
-					.collect(toList());
-
+		public List<Connector> getConnectors() {
+			return connectors;
 		}
 
 		@Override
-		public double getWidth() {
-			return 0.15;
+		public void buildMeshesAndModels(Target target) {
+			connectors.stream()
+					.map(c -> new ModelInstance(bollardModel, new InstanceParameters(c.getPosXYZ(), 0)))
+					.forEach(target::addSubModel);
 		}
 
 		@Override
-		protected List<SurfaceClaim> createSurfaceClaims() {
-			return emptyList();
+		public String toString() {
+			return this.getClass().getSimpleName() + "(" + segment + ")";
 		}
 
 	}
