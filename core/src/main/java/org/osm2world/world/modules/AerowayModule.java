@@ -1,16 +1,23 @@
 package org.osm2world.world.modules;
 
+import static com.google.common.collect.Lists.reverse;
 import static java.lang.Math.min;
+import static org.osm2world.math.algorithms.GeometryUtil.closeLoop;
 import static org.osm2world.scene.material.DefaultMaterials.*;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 import static org.osm2world.scene.texcoord.TexCoordUtil.triangleTexCoordLists;
-import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createLineBetween;
+import static org.osm2world.util.enums.LeftRight.LEFT;
+import static org.osm2world.util.enums.LeftRight.RIGHT;
+import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createLineBetweenXZ;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseWidth;
 import static org.osm2world.world.network.NetworkUtil.getConnectedNetworkSegments;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.annotation.Nullable;
+
+import org.apache.commons.collections4.ListUtils;
 import org.osm2world.map_data.data.MapArea;
 import org.osm2world.map_data.data.MapData;
 import org.osm2world.map_data.data.MapNode;
@@ -18,16 +25,19 @@ import org.osm2world.map_data.data.MapWaySegment;
 import org.osm2world.math.Angle;
 import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
+import org.osm2world.math.shapes.SimplePolygonXZ;
 import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.scene.material.Material;
 import org.osm2world.scene.material.MaterialOrRef;
 import org.osm2world.scene.material.TextureDataDimensions;
+import org.osm2world.scene.material.TextureLayer;
 import org.osm2world.scene.texcoord.GlobalXZTexCoordFunction;
+import org.osm2world.scene.texcoord.StripPositionTexCoordFunction;
 import org.osm2world.scene.texcoord.TexCoordFunction;
+import org.osm2world.util.enums.LeftRight;
 import org.osm2world.world.data.ProceduralWorldObject;
 import org.osm2world.world.data.SurfaceAreaWorldObject;
 import org.osm2world.world.modules.common.ConfigurableWorldModule;
-import org.osm2world.world.modules.common.WorldModuleGeometryUtil;
 import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
 import org.osm2world.world.network.JunctionNodeWorldObject;
 import org.osm2world.world.network.NetworkAreaWorldObject;
@@ -155,50 +165,118 @@ public class AerowayModule extends ConfigurableWorldModule {
 
 		final float centerlineWidthMeters;
 
-		protected AerowaySegment(MapWaySegment segment, float centerlineWidthMeters) {
-			super(segment);
+		private final int surfacePriority;
+		private final int markingPriority;
+
+		/** the claim for the entire segment */
+		private @Nullable SurfaceClaim surfaceClaim = null;
+
+		/** the claim for the central marking */
+		private @Nullable SurfaceClaim markingClaim = null;
+
+		protected AerowaySegment(MapWaySegment segment, float centerlineWidthMeters,
+				int surfacePriority, int markingPriority) {
+			super(segment, false);
 			this.centerlineWidthMeters = centerlineWidthMeters;
+			this.surfacePriority = surfacePriority;
+			this.markingPriority = markingPriority;
+		}
+
+		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
+		}
+
+		@Override
+		protected List<SurfaceClaim> createSurfaceClaims() {
+
+			List<String> surfaceTypes = SurfaceClaim.defaultSurfaceTypes(this);
+
+			if (surfaceTypes.isEmpty()) return List.of();
+
+			surfaceClaim = new SurfaceClaim(this, getOutlinePolygonXZ(),
+					surfacePriority, surfaceTypes, true, getClaimReferences());
+
+			if (!hasPavedSurface()) {
+				return List.of(surfaceClaim);
+			}
+
+			SimplePolygonXZ markingPolygon = new SimplePolygonXZ(closeLoop(
+					ListUtils.union(centerlineBorder(LeftRight.LEFT), reverse(centerlineBorder(LeftRight.RIGHT)))))
+					.makeCounterclockwise();
+
+			markingClaim = new SurfaceClaim(this, markingPolygon, markingPriority, surfaceTypes,
+					true, getClaimReferences());
+
+			return List.of(surfaceClaim, markingClaim);
+
 		}
 
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
-			List<VectorXYZ> leftOuter = getOutline(false);
-			List<VectorXYZ> rightOuter = getOutline(true);
+			if (surfaceClaim != null) {
+				target.drawTriangles(getSurface().get(config), surfaceClaim.getTriangulationXYZ(), GLOBAL_X_Z);
+			}
 
-			// create geometry for the central marking
-			double relativeMarkingWidth = min(centerlineWidthMeters / getWidth(), 0.2f);
-			List<VectorXYZ> leftInner = createLineBetween(leftOuter, rightOuter, 0.5f * (1 - relativeMarkingWidth));
-			List<VectorXYZ> rightInner = createLineBetween(leftOuter, rightOuter, 0.5f * (1 + relativeMarkingWidth));
+			if (markingClaim != null) {
 
-			Material material = getSurface().get(config);
+				List<TriangleXYZ> triangles = markingClaim.getTriangulationXYZ();
 
-			List<VectorXYZ> leftVs = WorldModuleGeometryUtil.createTriangleStripBetween(leftOuter, leftInner);
-			target.drawTriangleStrip(material, leftVs, GLOBAL_X_Z);
+				if (triangles.isEmpty()) return;
 
-			List<VectorXYZ> rightVs = WorldModuleGeometryUtil.createTriangleStripBetween(rightInner, rightOuter);
-			target.drawTriangleStrip(material, rightVs, GLOBAL_X_Z);
+				Material base = getCenterlineBaseMaterial();
+				Material marking = getCenterlineMarkingMaterial();
 
-			material = getCenterlineSurface();
+				if (marking == null) {
+					target.drawTriangles(base, triangles, GLOBAL_X_Z);
+					return;
+				}
 
-			List<VectorXYZ> centerVs = WorldModuleGeometryUtil.createTriangleStripBetween(leftInner, rightInner);
-			target.drawTriangleStrip(material, centerVs, GLOBAL_X_Z);
+				// TODO remove these manual tex coord calculations once we can define TexCoordFunction by layer
 
+				List<VectorXYZ> vs = new ArrayList<>(triangles.size() * 3);
+				for (TriangleXYZ t : triangles) {
+					vs.addAll(t.verticesNoDup());
+				}
 
+				var stripTexCoordFunction = new StripPositionTexCoordFunction(centerlineBorder(LEFT), centerlineBorder(RIGHT));
+
+				List<List<VectorXZ>> texCoords = new ArrayList<>(triangleTexCoordLists(triangles, base, GLOBAL_X_Z));
+				for (TextureLayer layer : marking.textureLayers()) {
+					texCoords.add(stripTexCoordFunction.apply(layer.baseColorTexture.dimensions(), vs));
+				}
+
+				target.drawTriangles(base.withAddedLayers(marking.textureLayers()), triangles, texCoords);
+
+			}
+
+		}
+
+		private List<VectorXZ> centerlineBorder(LeftRight side) {
+			double relativeMarkingWidth = Math.min(centerlineWidthMeters / getWidth(), 0.2f);
+			return createLineBetweenXZ(getOutlineXZ(false), getOutlineXZ(true),
+					0.5 * (side == RIGHT ? 1 + relativeMarkingWidth : 1 - relativeMarkingWidth));
 		}
 
 		MaterialOrRef getSurface() {
 			return getSurfaceMaterialRef(segment.getTags().getValue("surface"), ASPHALT);
 		}
 
-		abstract Material getCenterlineSurface();
+		/** returns whether the surface is paved. Only paved surfaces get a central marking. */
+		boolean hasPavedSurface() {
+			return List.of((MaterialOrRef)ASPHALT, CONCRETE).contains(getSurface());
+		}
+
+		abstract Material getCenterlineBaseMaterial();
+		abstract @Nullable Material getCenterlineMarkingMaterial();
 
 	}
 
 	public class Runway extends AerowaySegment {
 
 		protected Runway(MapWaySegment segment) {
-			super(segment, 0.9f);
+			super(segment, 0.9f, Integer.MAX_VALUE - 3, Integer.MAX_VALUE - 1);
 		}
 
 		@Override
@@ -207,13 +285,13 @@ public class AerowayModule extends ConfigurableWorldModule {
 		}
 
 		@Override
-		Material getCenterlineSurface() {
-			MaterialOrRef material = getSurface();
-			if (List.of((MaterialOrRef)ASPHALT, CONCRETE).contains(material)) {
-				return getSurface().get(config).withAddedLayers(RUNWAY_CENTER_MARKING.get(config).textureLayers());
-			} else {
-				return material.get(config);
-			}
+		Material getCenterlineBaseMaterial() {
+			return getSurface().get(config);
+		}
+
+		@Override
+		@Nullable Material getCenterlineMarkingMaterial() {
+			return hasPavedSurface() ? RUNWAY_CENTER_MARKING.get(config) : null;
 		}
 
 	}
@@ -221,7 +299,7 @@ public class AerowayModule extends ConfigurableWorldModule {
 	public class Taxiway extends AerowaySegment {
 
 		protected Taxiway(MapWaySegment segment) {
-			super(segment, 0.15f);
+			super(segment, 0.15f, Integer.MAX_VALUE - 4, Integer.MAX_VALUE - 2);
 		}
 
 		@Override
@@ -230,13 +308,13 @@ public class AerowayModule extends ConfigurableWorldModule {
 		}
 
 		@Override
-		Material getCenterlineSurface() {
-			MaterialOrRef material = getSurface();
-			if (List.of((MaterialOrRef)ASPHALT, CONCRETE).contains(material)) {
-				return TAXIWAY_CENTER_MARKING.get(config);
-			} else {
-				return material.get(config);
-			}
+		Material getCenterlineBaseMaterial() {
+			return hasPavedSurface() ? TAXIWAY_CENTER_MARKING.get(config) : getSurface().get(config);
+		}
+
+		@Override
+		@Nullable Material getCenterlineMarkingMaterial() {
+			return null;
 		}
 
 	}
@@ -249,11 +327,16 @@ public class AerowayModule extends ConfigurableWorldModule {
 		}
 
 		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
+		}
+
+		@Override
 		public void buildMeshesAndModels(Target target) {
 
 			Material material = getSurfaceForNode(node).get(config);
 
-			target.drawTriangles(material, getTriangulation(), GLOBAL_X_Z);
+			target.drawTriangles(material, getSurfaceTriangles(), GLOBAL_X_Z);
 
 		}
 
@@ -264,6 +347,11 @@ public class AerowayModule extends ConfigurableWorldModule {
 
 		public AerowayConnector(MapNode node) {
 			super(node, AerowaySegment.class);
+		}
+
+		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
 		}
 
 		@Override
@@ -281,7 +369,7 @@ public class AerowayModule extends ConfigurableWorldModule {
 
 			Angle textureAngle = Angle.ofRadians(startPos.angleTo(endPos));
 
-			target.drawTriangles(material, getTriangulation(), new GlobalXZTexCoordFunction(textureAngle));
+			target.drawTriangles(material, getSurfaceTriangles(), new GlobalXZTexCoordFunction(textureAngle));
 
 		}
 
