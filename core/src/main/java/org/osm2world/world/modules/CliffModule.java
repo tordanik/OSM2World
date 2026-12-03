@@ -4,8 +4,6 @@ import static org.osm2world.map_elevation.creation.EleConstraintEnforcer.Constra
 import static org.osm2world.scene.material.DefaultMaterials.CONCRETE;
 import static org.osm2world.scene.material.DefaultMaterials.ROCK;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
-import static org.osm2world.scene.texcoord.TexCoordUtil.texCoordLists;
-import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createTriangleStripBetween;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseHeight;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseWidth;
 
@@ -15,7 +13,6 @@ import org.osm2world.map_data.data.MapData;
 import org.osm2world.map_data.data.MapNode;
 import org.osm2world.map_data.data.MapWaySegment;
 import org.osm2world.map_elevation.creation.EleConstraintEnforcer;
-import org.osm2world.math.VectorXYZ;
 import org.osm2world.scene.material.Material;
 import org.osm2world.world.connectors.Connector;
 import org.osm2world.world.connectors.GroundState;
@@ -65,6 +62,11 @@ public class CliffModule extends ConfigurableWorldModule {
 			super(segment);
 		}
 
+		@Override
+		protected boolean supportsSurfaceTriangulation() {
+			return true;
+		}
+
 		protected abstract double getDefaultWidth();
 
 		protected abstract Material getMaterial();
@@ -109,13 +111,9 @@ public class CliffModule extends ConfigurableWorldModule {
 
 		@Override
 		public void buildMeshesAndModels(Target target) {
-
-			List<VectorXYZ> groundVs = createTriangleStripBetween(
-					getOutline(false), getOutline(true));
-
-			target.drawTriangleStrip(getMaterial(), groundVs,
-					texCoordLists(groundVs, getMaterial(), GLOBAL_X_Z));
-
+			if (getSurfaceClaims().isEmpty()) return;
+			var claim = getSurfaceClaims().get(0);
+			target.drawTriangles(getMaterial(), claim.getTriangulationXYZ(), GLOBAL_X_Z);
 		}
 
 	}
