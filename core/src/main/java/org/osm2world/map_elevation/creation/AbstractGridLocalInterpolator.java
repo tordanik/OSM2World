@@ -85,10 +85,10 @@ public abstract class AbstractGridLocalInterpolator implements TerrainInterpolat
 
 				Comparator<VectorXYZ> comparator = Comparator.comparingDouble(it -> it.distanceToXZ(pos));
 				List<VectorXYZ> surroundingSitesXYZ = List.of(
-						sitesByQuadrant.get(0).stream().min(comparator).orElseThrow(IllegalStateException::new),
-						sitesByQuadrant.get(1).stream().min(comparator).orElseThrow(IllegalStateException::new),
-						sitesByQuadrant.get(2).stream().min(comparator).orElseThrow(IllegalStateException::new),
-						sitesByQuadrant.get(3).stream().min(comparator).orElseThrow(IllegalStateException::new)
+						sitesByQuadrant.get(0).stream().min(comparator).orElseThrow(),
+						sitesByQuadrant.get(1).stream().min(comparator).orElseThrow(),
+						sitesByQuadrant.get(2).stream().min(comparator).orElseThrow(),
+						sitesByQuadrant.get(3).stream().min(comparator).orElseThrow()
 				);
 
 				return interpolateEleFromSurroundingSites(pos, surroundingSitesXYZ);

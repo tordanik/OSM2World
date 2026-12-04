@@ -131,10 +131,10 @@ public class LatLonBounds implements GeoBounds {
 	 */
 	public static @Nullable LatLonBounds intersection(Collection<LatLonBounds> bounds) {
 
-		double minlat = bounds.stream().mapToDouble(b -> b.minlat).max().orElseThrow(IllegalStateException::new);
-		double maxlat = bounds.stream().mapToDouble(b -> b.maxlat).min().orElseThrow(IllegalStateException::new);
-		double minlon = bounds.stream().mapToDouble(b -> b.minlon).max().orElseThrow(IllegalStateException::new);
-		double maxlon = bounds.stream().mapToDouble(b -> b.maxlon).min().orElseThrow(IllegalStateException::new);
+		double minlat = bounds.stream().mapToDouble(b -> b.minlat).max().orElseThrow();
+		double maxlat = bounds.stream().mapToDouble(b -> b.maxlat).min().orElseThrow();
+		double minlon = bounds.stream().mapToDouble(b -> b.minlon).max().orElseThrow();
+		double maxlon = bounds.stream().mapToDouble(b -> b.maxlon).min().orElseThrow();
 
 		if (maxlat <= minlat || maxlon <= minlon) {
 			return null;
