@@ -4,6 +4,7 @@ import static java.lang.Math.ceil;
 import static java.time.Instant.now;
 import static java.util.Collections.singleton;
 import static java.util.Comparator.comparingDouble;
+import static java.util.Objects.requireNonNull;
 import static java.util.Objects.requireNonNullElse;
 import static org.osm2world.conversion.ConversionLog.LogLevel.FATAL;
 import static org.osm2world.conversion.ProgressListener.Phase.FINISHED;
@@ -451,9 +452,10 @@ class O2WConverterImpl {
 					.filter(s -> s.distanceToXZ(connector.originalPos) < minDistanceXZ + 0.1)
 					.max(comparingDouble(s -> s.closestPoint(connector.originalPos).y));
 		} else {
-			// choose the closest surface by 3D distance
-			candidateSurface = candidates.stream()
-					.min(comparingDouble(s -> s.distanceTo(connector.originalPos)));
+			// choose the closest surface by 3D distance, measured from the connector's terrain-based position
+			double preferredHeight = requireNonNull(connector.attachmentProperties).preferredHeight();
+			VectorXYZ referencePos = connector.getPosXYZ().addY(preferredHeight);
+			candidateSurface = candidates.stream().min(comparingDouble(s -> s.distanceTo(referencePos)));
 		}
 
 		candidateSurface.ifPresent(s -> attachConnectorIfValid(connector, s));
@@ -576,7 +578,7 @@ class O2WConverterImpl {
 
 		logDir.mkdirs();
 
-		fileNameSuffix = Objects.requireNonNullElse(fileNameSuffix,
+		fileNameSuffix = requireNonNullElse(fileNameSuffix,
 				LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HH_mm_ss")));
 		String fileNameBase = "osm2world_log_" + fileNameSuffix;
 
