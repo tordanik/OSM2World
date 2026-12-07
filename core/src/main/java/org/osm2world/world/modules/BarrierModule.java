@@ -20,6 +20,7 @@ import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.STRIP_WALL;
 import static org.osm2world.util.ValueParseUtil.parseColor;
 import static org.osm2world.world.connectors.Connector.AttachmentProperties;
+import static org.osm2world.world.connectors.GroundState.ON;
 import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createTriangleStripBetween;
 import static org.osm2world.world.modules.common.WorldModuleGeometryUtil.createVerticalTriangleStrip;
 import static org.osm2world.world.modules.common.WorldModuleParseUtil.parseHeight;
@@ -50,7 +51,6 @@ import org.osm2world.scene.model.ModelInstance;
 import org.osm2world.world.connectors.AttachmentSurface;
 import org.osm2world.world.connectors.AttachmentUtil;
 import org.osm2world.world.connectors.Connector;
-import org.osm2world.world.connectors.GroundState;
 import org.osm2world.world.data.*;
 import org.osm2world.world.modules.common.AbstractModule;
 import org.osm2world.world.network.AbstractNetworkWaySegmentWorldObject;
@@ -134,24 +134,41 @@ public class BarrierModule extends AbstractModule {
 		}
 	}
 
-	private static abstract class LinearBarrier extends AbstractNetworkWaySegmentWorldObject
-			implements ProceduralWorldObject {
+	private static abstract class LinearBarrier implements WaySegmentWorldObject, ProceduralWorldObject {
+
+		protected final MapWaySegment segment;
 
 		protected final double height;
 		protected final double width;
 
-		public LinearBarrier(MapWaySegment waySegment, double defaultHeight, double defaultWidth) {
+		protected final Connector startConnector, endConnector;
 
-			super(waySegment, true);
+		public LinearBarrier(MapWaySegment segment, double defaultHeight, double defaultWidth) {
 
-			height = parseHeight(waySegment.getTags(), defaultHeight);
-			width = parseWidth(waySegment.getTags(), defaultWidth);
+			this.segment = segment;
+
+			height = parseHeight(segment.getTags(), defaultHeight);
+			width = parseWidth(segment.getTags(), defaultWidth);
+
+			var ap = new AttachmentProperties(AttachmentUtil.getCompatibleSurfaceTypes(segment), 0, false);
+
+			startConnector = new Connector(segment.getStartNode().getPos(), segment.getStartNode(), ON, ap, this);
+			endConnector = new Connector(segment.getEndNode().getPos(), segment.getEndNode(), ON, ap, this);
 
 		}
 
 		@Override
-		public double getWidth() {
-			return width;
+		public MapWaySegment getPrimaryMapElement() {
+			return segment;
+		}
+
+		@Override
+		public Iterable<Connector> getConnectors() {
+			return List.of(startConnector, endConnector);
+		}
+
+		protected List<VectorXYZ> getCenterline() {
+			return List.of(startConnector.getPosXYZ(), endConnector.getPosXYZ());
 		}
 
 	}
@@ -160,14 +177,29 @@ public class BarrierModule extends AbstractModule {
 	 * superclass for linear barriers that are a simple colored or textured "wall"
 	 * (use width and height to create vertical sides and a flat top)
 	 */
-	private static abstract class ColoredWall extends LinearBarrier implements ProceduralWorldObject {
+	private static abstract class ColoredWall extends AbstractNetworkWaySegmentWorldObject
+			implements ProceduralWorldObject {
 
 		private final Material material;
 
+		protected final double height;
+		protected final double width;
+
 		public ColoredWall(Material material, MapWaySegment segment,
 				float defaultHeight, float defaultWidth) {
-			super(segment, defaultHeight, defaultWidth);
+
+			super(segment, false);
+
+			height = parseHeight(segment.getTags(), defaultHeight);
+			width = parseWidth(segment.getTags(), defaultWidth);
+
 			this.material = material;
+
+		}
+
+		@Override
+		public double getWidth() {
+			return width;
 		}
 
 		@Override
@@ -351,7 +383,8 @@ public class BarrierModule extends AbstractModule {
 
 			Material material = METAL_FENCE.get(config);
 
-			List<VectorXYZ> polePositions = equallyDistributePointsAlong(2.4, true, getCenterline());
+			List<VectorXYZ> polePositions = equallyDistributePointsAlong(2.4, true,
+					getCenterline());
 
 			/* draw top and bottom bars */
 
@@ -396,11 +429,6 @@ public class BarrierModule extends AbstractModule {
 
 			}
 
-		}
-
-		@Override
-		protected List<SurfaceClaim> createSurfaceClaims() {
-			return emptyList();
 		}
 
 	}
@@ -527,11 +555,6 @@ public class BarrierModule extends AbstractModule {
 
 		}
 
-		@Override
-		protected List<SurfaceClaim> createSurfaceClaims() {
-			return emptyList();
-		}
-
 	}
 
 	public class PoleFence extends LinearBarrier {
@@ -607,11 +630,6 @@ public class BarrierModule extends AbstractModule {
 
 		}
 
-		@Override
-		protected List<SurfaceClaim> createSurfaceClaims() {
-			return emptyList();
-		}
-
 	}
 
 	public class TrellisWorkFence extends LinearBarrier {
@@ -678,11 +696,6 @@ public class BarrierModule extends AbstractModule {
 
 			}
 
-		}
-
-		@Override
-		protected List<SurfaceClaim> createSurfaceClaims() {
-			return emptyList();
 		}
 
 	}
@@ -831,11 +844,6 @@ public class BarrierModule extends AbstractModule {
 
 		}
 
-		@Override
-		protected List<SurfaceClaim> createSurfaceClaims() {
-			return emptyList();
-		}
-
 	}
 
 	public class JerseyBarrier extends LinearBarrier {
@@ -893,11 +901,6 @@ public class BarrierModule extends AbstractModule {
 
 		}
 
-		@Override
-		protected List<SurfaceClaim> createSurfaceClaims() {
-			return emptyList();
-		}
-
 	}
 
 	public class BollardRow implements WaySegmentWorldObject, ProceduralWorldObject {
@@ -917,7 +920,7 @@ public class BarrierModule extends AbstractModule {
 			List<VectorXZ> bollardPositions = equallyDistributePointsAlong(2, true, segment.getLineSegment());
 
 			connectors = bollardPositions.stream()
-					.map(p -> new Connector(p, null, GroundState.ON,
+					.map(p -> new Connector(p, null, ON,
 							ap, this))
 					.toList();
 
