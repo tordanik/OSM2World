@@ -457,10 +457,19 @@ public class GltfModel implements Model {
 			@Nullable TextureData mrTexture = readTexture(m.pbrMetallicRoughness.metallicRoughnessTexture);
 			@Nullable TextureData oTexture = readTexture(m.occlusionTexture);
 
-			@Nullable TextureData ormTexture = (mrTexture != null) ? mrTexture : oTexture;
 			if (mrTexture != null && oTexture != null && !mrTexture.equals(oTexture)) {
 				ConversionLog.warn("Separate occlusion texture is ignored for glTF asset " + this);
 			}
+
+			if (mrTexture != null) {
+				Float roughnessFactor = m.pbrMetallicRoughness.roughnessFactor;
+				Float metallicFactor = m.pbrMetallicRoughness.metallicFactor;
+				mrTexture = ScaledOrmTexture.of(mrTexture,
+						roughnessFactor != null ? roughnessFactor : 1,
+						metallicFactor != null ? metallicFactor : 1);
+			}
+
+			@Nullable TextureData ormTexture = (mrTexture != null) ? mrTexture : oTexture;
 
 			@Nullable TextureData normalTexture = readTexture(m.normalTexture);
 			if (normalTexture != null && m.normalTexture.scale != null) {
