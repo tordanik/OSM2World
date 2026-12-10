@@ -2,6 +2,7 @@ package org.osm2world.output.gltf.data;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.osm2world.test.TestUtil.assertAlmostEquals;
 
 import org.junit.Test;
 import org.osm2world.math.VectorXYZ;
@@ -104,6 +105,24 @@ public class TransformationMatrixTest {
 		var v = new VectorXYZ(1, 2, 3);
 		var m = TransformationMatrix.forTranslation(new float[]{10f, 20f, -30f});
 		assertEquals(new VectorXYZ(11, 22, 33), m.applyTo(v));
+	}
+
+	@Test
+	public void testApplyToNormal_uniformScale() {
+		var n = new VectorXYZ(-0.6, 0.8, 0);
+		var m = TransformationMatrix.forScale(new float[] {0.001f, 0.001f, 0.001f});
+		VectorXYZ result = m.applyToNormal(n);
+		assertEquals(1.0, result.length(), 1e-6);
+		assertAlmostEquals(n, result);
+	}
+
+	@Test
+	public void testApplyToNormal_nonUniformScale() {
+		var n = new VectorXYZ(1, 1, 0).normalize();
+		var m = TransformationMatrix.forScale(new float[] {2, 1, 1});
+		VectorXYZ result = m.applyToNormal(n);
+		assertEquals(1.0, result.length(), 1e-6);
+		assertAlmostEquals(new VectorXYZ(1, 2, 0).normalize(), result);
 	}
 
 }

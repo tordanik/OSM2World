@@ -137,6 +137,7 @@ public record TransformationMatrix (float[] values) {
 
 	}
 
+	/** transforms a normal vector with this matrix and normalizes it (unless it has length 0). */
 	public VectorXYZ applyToNormal(VectorXYZ n) {
 
 		n = new VectorXYZ(n.x, n.y, -n.z);
@@ -147,7 +148,8 @@ public record TransformationMatrix (float[] values) {
 		var y = ti[0][1] * n.x + ti[1][1] * n.y + ti[2][1] * n.z;
 		var z = ti[0][2] * n.x + ti[1][2] * n.y + ti[2][2] * n.z;
 
-		return new VectorXYZ(x, y, -z);
+		var result = new VectorXYZ(x, y, -z);
+		return result.lengthSquared() > 0 ? result.normalize() : result;
 
 	}
 
