@@ -463,7 +463,9 @@ public class GltfModel implements Model {
 			}
 
 			@Nullable TextureData normalTexture = readTexture(m.normalTexture);
-			requireOrUnsupported(m.normalTexture == null || m.normalTexture.scale == null || m.normalTexture.scale == 1);
+			if (normalTexture != null && m.normalTexture.scale != null) {
+				normalTexture = ScaledNormalTexture.of(normalTexture, m.normalTexture.scale);
+			}
 
 			if (baseColorTexture == null) {
 				textureLayer = null;
