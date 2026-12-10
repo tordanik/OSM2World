@@ -134,6 +134,8 @@ public class ViewerFrame extends JFrame {
 					new EdgeDebugView());
 			initAndAddDebugView(subMenu, -1, false,
 					new FaceDebugView());
+			initAndAddDebugView(subMenu, -1, false,
+					new MaterialDebugView());
 
 			JMenu metadataViewMenu = new JMenu("Mesh metadata");
 			initAndAddDebugView(metadataViewMenu, -1, false,
