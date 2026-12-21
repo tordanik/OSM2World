@@ -8,6 +8,8 @@ import org.osm2world.scene.material.MaterialRef;
 /** default properties for a particular building or building:part type. Immutable. */
 public class BuildingDefaults {
 
+	public static final double DEFAULT_HEIGHT_PER_LEVEL = 3.0;
+
 	public final int levels;
 	public final double heightPerLevel;
 	public final String roofShape;
@@ -41,7 +43,7 @@ public class BuildingDefaults {
 		/* determine defaults for building type */
 
 		int levels = 3;
-		double heightPerLevel = 2.5;
+		double heightPerLevel = DEFAULT_HEIGHT_PER_LEVEL;
 		MaterialRef materialWall = BUILDING_DEFAULT;
 		MaterialRef materialRoof = ROOF_DEFAULT;
 		boolean hasWindows = true;

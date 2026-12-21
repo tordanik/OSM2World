@@ -165,7 +165,7 @@ public class WindowParameters {
 
 	}
 
-	private static final double DEFAULT_WIDTH = 1;
+	private static final double DEFAULT_WIDTH = 1.2;
 	private static final double DEFAULT_HEIGHT_RELATIVE_TO_LEVEL = 0.5f;
 	private static final double DEFAULT_BREAST_RELATIVE_TO_LEVEL = 0.3f;
 

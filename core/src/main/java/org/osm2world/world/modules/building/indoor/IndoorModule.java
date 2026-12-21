@@ -7,6 +7,7 @@ import static org.osm2world.scene.material.DefaultMaterials.STEEL;
 import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 import static org.osm2world.scene.texcoord.TexCoordUtil.triangleTexCoordLists;
 import static org.osm2world.util.ValueParseUtil.parseLevels;
+import static org.osm2world.world.modules.building.BuildingDefaults.DEFAULT_HEIGHT_PER_LEVEL;
 
 import java.util.*;
 
@@ -178,7 +179,7 @@ public class IndoorModule extends AbstractModule {
 				}
 				if (tempTopEle == null){
 					// estimate of top based on the number of levels
-					tempTopEle = shaftBaseEle + noLevels * 2.5;
+					tempTopEle = shaftBaseEle + noLevels * DEFAULT_HEIGHT_PER_LEVEL;
 				}
 
 				cableTopEle = tempTopEle;
