@@ -432,6 +432,13 @@ public class O2WConfig {
 	}
 
 	/**
+	 * whether indoor features should be rendered
+	 */
+	public boolean renderIndoor() {
+		return getBoolean("renderIndoor", true);
+	}
+
+	/**
 	 * whether underground {@link org.osm2world.world.data.WorldObject}s should be rendered
 	 */
 	public boolean renderUnderground() {

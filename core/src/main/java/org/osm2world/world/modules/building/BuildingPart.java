@@ -132,7 +132,7 @@ public class BuildingPart implements AreaWorldObject, ProceduralWorldObject {
 
 		Boolean hasUsefulIndoorLevelNumbers = true; //TODO get the hasUsefulIndoorLevelNumbers information from the LevelAndHeightData constructor
 
-		if (hasUsefulIndoorLevelNumbers) { //TODO check config for enabling/disabling indoor rendering
+		if (hasUsefulIndoorLevelNumbers && config.renderIndoor()) {
 			buildingPartInterior = createInteriorComponents();
 		} else {
 			buildingPartInterior = null;
