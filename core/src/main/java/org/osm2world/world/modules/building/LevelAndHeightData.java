@@ -3,7 +3,6 @@ package org.osm2world.world.modules.building;
 import static java.lang.Math.max;
 import static java.lang.Math.min;
 import static java.util.Arrays.asList;
-import static java.util.Collections.emptyList;
 import static java.util.Collections.unmodifiableList;
 import static java.util.Locale.ROOT;
 import static java.util.Objects.requireNonNullElse;
@@ -228,15 +227,17 @@ public class LevelAndHeightData {
 
 		Integer minLevel = parseInt(tags.getValue("min_level"));
 		Integer maxLevel = parseInt(tags.getValue("max_level"));
-		List<Integer> nonExistentLevels = parseLevels(tags.getValue("non_existent_levels"), emptyList());
+		List<Integer> nonExistentLevels = parseLevels(tags.getValue("non_existent_levels"), List.of());
 
-		if (minLevel != null) {
-			int limit = minLevel;
-			nonExistentLevels.removeIf(it -> it < limit);
-		}
-		if (maxLevel != null) {
-			int limit = maxLevel;
-			nonExistentLevels.removeIf(it -> it > limit);
+		if (!nonExistentLevels.isEmpty()) {
+			if (minLevel != null) {
+				int limit = minLevel;
+				nonExistentLevels.removeIf(it -> it < limit);
+			}
+			if (maxLevel != null) {
+				int limit = maxLevel;
+				nonExistentLevels.removeIf(it -> it > limit);
+			}
 		}
 
 		boolean ignoreIndoorLevelNumbers = (parsedLevels == null); //TODO this should probably deactivate indoor rendering? Either boolean flag or by disabling level numbers in Level objects.

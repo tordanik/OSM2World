@@ -277,6 +277,30 @@ public class LevelAndHeightDataTest {
 	}
 
 	@Test
+	public void testSITMinLevel() {
+
+		var builder = new MapDataBuilder();
+
+		List<MapNode> nodes = createTestBuildingOutline(builder);
+
+		MapArea buildingPartArea = builder.createWayArea(nodes, TagSet.of(
+				"building", "yes",
+				"building:levels", "2",
+				"min_level", "1",
+				"max_level", "2"));
+
+		Building building = new Building(buildingPartArea, new O2WConfig());
+		LevelAndHeightData levelStructure = building.getParts().get(0).levelStructure;
+
+		assertEquals(2, levelStructure.levels.size());
+		assertEquals(2, levelStructure.levels(EnumSet.of(LevelType.ABOVEGROUND)).size());
+
+		assertEquals(1, levelStructure.levels.get(0).level);
+		assertEquals(2, levelStructure.levels.get(1).level);
+
+	}
+
+	@Test
 	public void testSITMinLevelWithoutMaxLevel() {
 
 		var builder = new MapDataBuilder();
