@@ -5,6 +5,7 @@ import static org.osm2world.util.ValueParseUtil.ValueConstraint.POSITIVE;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -479,7 +480,7 @@ public final class ValueParseUtil {
 
 		for (int i = result.size() - 1; i >= 1; i--) {
 			// remove duplicates (relies on sorted list)
-			if (result.get(i) == result.get(i - 1)) {
+			if (Objects.equals(result.get(i), result.get(i - 1))) {
 				result.remove(i);
 			}
 		}
