@@ -20,10 +20,12 @@ import org.osm2world.map_data.data.TagSet;
 import org.osm2world.osm.creation.OSMFileReader;
 import org.osm2world.scene.Scene;
 import org.osm2world.scene.material.DefaultMaterials;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.test.TestFileUtil;
 
 import com.google.common.collect.Lists;
 
+@JvmOnly("uses O2WConverter")
 public class BuildingModuleTest {
 
 	@Test

@@ -12,8 +12,10 @@ import org.osm2world.math.geo.LatLon;
 import org.osm2world.math.geo.LatLonBounds;
 import org.osm2world.math.geo.OrthographicAzimuthalMapProjection;
 import org.osm2world.math.shapes.AxisAlignedRectangleXZ;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.platform.uri.HttpUriImplementationJvm;
 
+@JvmOnly("uses HttpUriImplementationJvm")
 public class SRTMDataTest {
 
 	static {

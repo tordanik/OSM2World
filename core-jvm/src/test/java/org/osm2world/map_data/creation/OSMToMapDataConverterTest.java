@@ -21,9 +21,11 @@ import org.osm2world.math.geo.MapProjection;
 import org.osm2world.math.geo.MetricMapProjection;
 import org.osm2world.osm.creation.OSMFileReader;
 import org.osm2world.osm.data.OSMData;
+import org.osm2world.test.JvmOnly;
 
 import de.topobyte.osm4j.core.resolve.EntityNotFoundException;
 
+@JvmOnly("uses OSMFileReader")
 public class OSMToMapDataConverterTest {
 
 	/**

@@ -12,7 +12,9 @@ import org.junit.Test;
 import org.osm2world.conversion.O2WConfig;
 import org.osm2world.scene.color.Color;
 import org.osm2world.scene.material.*;
+import org.osm2world.test.JvmOnly;
 
+@JvmOnly("uses resource files")
 public class PropertyStyleTest {
 
 	@Test

@@ -10,8 +10,10 @@ import org.imintel.mbtiles4j.MBTilesReadException;
 import org.junit.Test;
 import org.osm2world.map_data.data.MapMetadata;
 import org.osm2world.math.geo.TileNumber;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.platform.json.JsonImplementationJvm;
 
+@JvmOnly("uses mbtiles4j")
 public class MapMetadataMbtilesUtilTest {
 
 	static {

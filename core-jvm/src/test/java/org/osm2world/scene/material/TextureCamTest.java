@@ -22,9 +22,11 @@ import org.osm2world.scene.material.TextureCam.ViewDirection;
 import org.osm2world.scene.material.TextureData.Wrap;
 import org.osm2world.scene.mesh.Mesh;
 import org.osm2world.scene.mesh.TriangleGeometry;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.platform.image.ImageImplementationJvm;
 import org.osm2world.util.test.TestFileUtil;
 
+@JvmOnly("uses ImageImplementationJvm")
 public class TextureCamTest {
 	
 	static {

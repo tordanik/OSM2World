@@ -12,8 +12,10 @@ import java.util.List;
 import org.junit.Test;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.scene.color.Color;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.platform.image.ImageImplementationJvm;
 
+@JvmOnly("uses ImageImplementationJvm")
 public class TextureAtlasTest {
 
 	static {

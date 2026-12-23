@@ -6,7 +6,9 @@ import static org.osm2world.scene.material.TextureTestUtil.drawSingleColorTextur
 
 import org.junit.Test;
 import org.osm2world.scene.color.Color;
+import org.osm2world.test.JvmOnly;
 
+@JvmOnly("uses AWT")
 public class ScaledOrmTextureTest {
 
 	@Test

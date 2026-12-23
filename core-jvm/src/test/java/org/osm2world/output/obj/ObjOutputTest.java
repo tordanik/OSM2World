@@ -13,7 +13,9 @@ import org.osm2world.scene.color.Color;
 import org.osm2world.scene.material.Material;
 import org.osm2world.scene.mesh.Mesh;
 import org.osm2world.scene.mesh.TriangleGeometry;
+import org.osm2world.test.JvmOnly;
 
+@JvmOnly("uses String.lines")
 public class ObjOutputTest {
 
 	@Test

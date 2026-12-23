@@ -21,12 +21,14 @@ import org.osm2world.scene.color.Color;
 import org.osm2world.scene.material.Material;
 import org.osm2world.scene.mesh.Mesh;
 import org.osm2world.scene.mesh.TriangleGeometry;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.platform.image.ImageImplementationJvm;
 import org.osm2world.util.platform.json.JsonImplementationJvm;
 
 /**
  * tests that {@link GltfOutput} writes indexed geometry, and that the geometry survives it
  */
+@JvmOnly("uses JsonImplementationJvm and ImageImplementationJvm")
 public class GltfOutputIndicesTest {
 
 	static {

@@ -10,7 +10,9 @@ import static org.osm2world.test.TestUtil.assertAlmostEquals;
 import org.junit.Test;
 import org.osm2world.scene.color.Color;
 import org.osm2world.scene.color.LColor;
+import org.osm2world.test.JvmOnly;
 
+@JvmOnly("uses AWT")
 public class TextureDataTest {
 
 	@Test

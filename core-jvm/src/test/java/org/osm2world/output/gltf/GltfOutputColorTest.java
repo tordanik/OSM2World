@@ -24,6 +24,7 @@ import org.osm2world.scene.color.LColor;
 import org.osm2world.scene.material.Material;
 import org.osm2world.scene.mesh.Mesh;
 import org.osm2world.scene.mesh.TriangleGeometry;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.platform.image.ImageImplementationJvm;
 import org.osm2world.util.platform.json.JsonImplementationJvm;
 
@@ -31,6 +32,7 @@ import org.osm2world.util.platform.json.JsonImplementationJvm;
  * tests that a vertex color which is the same for the entire mesh ends up in the material
  * instead of in a COLOR_0 attribute, see {@link GltfOutput}
  */
+@JvmOnly("uses JsonImplementationJvm and ImageImplementationJvm")
 public class GltfOutputColorTest {
 
 	static {

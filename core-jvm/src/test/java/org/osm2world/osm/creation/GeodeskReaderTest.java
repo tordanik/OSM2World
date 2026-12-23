@@ -14,7 +14,9 @@ import org.junit.Test;
 import org.osm2world.math.geo.LatLonBounds;
 import org.osm2world.math.geo.TileNumber;
 import org.osm2world.osm.data.OSMData;
+import org.osm2world.test.JvmOnly;
 
+@JvmOnly
 public class GeodeskReaderTest {
 
 	private static final LatLonBounds globalBounds = new LatLonBounds(-90, -180, 90, 180);

@@ -22,7 +22,9 @@ import org.osm2world.math.geo.MapProjection;
 import org.osm2world.math.geo.MetricMapProjection;
 import org.osm2world.output.Output;
 import org.osm2world.output.gltf.GltfOutput;
+import org.osm2world.test.JvmOnly;
 
+@JvmOnly("uses O2WConverter")
 public class O2WConverterTest {
 
 	@Test

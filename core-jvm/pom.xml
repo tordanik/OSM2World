@@ -118,4 +118,28 @@
 		</plugins>
 	</build>
 
+	<profiles>
+
+		<!-- Makes the tests available to core-web, which runs them using TeaVM -->
+		<profile>
+			<id>teavm-tests</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-jar-plugin</artifactId>
+						<executions>
+							<execution>
+								<goals>
+									<goal>test-jar</goal>
+								</goals>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+
+	</profiles>
+
 </project>

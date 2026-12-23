@@ -42,6 +42,18 @@
 			<version>${teavm.version}</version>
 			<scope>provided</scope>
 		</dependency>
+
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.teavm</groupId>
+			<artifactId>teavm-junit</artifactId>
+			<version>${teavm.version}</version>
+			<scope>test</scope>
+		</dependency>
+
 	</dependencies>
 
 	<build>
@@ -89,5 +101,56 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+
+		<!-- Runs the tests from core-jvm as JavaScript in a browser. Requires Google Chrome. -->
+		<profile>
+			<id>teavm-tests</id>
+			<dependencies>
+				<dependency>
+					<groupId>org.osm2world</groupId>
+					<artifactId>osm2world-core-jvm</artifactId>
+					<version>0.5.0-SNAPSHOT</version>
+					<type>test-jar</type>
+					<scope>test</scope>
+					<exclusions>
+						<!-- JVM-specific dependencies should not be available in this module -->
+						<exclusion>
+							<groupId>*</groupId>
+							<artifactId>*</artifactId>
+						</exclusion>
+					</exclusions>
+				</dependency>
+				<!-- Overrides the outdated version from teavm-flavour-json, which breaks teavm-junit -->
+				<dependency>
+					<groupId>org.teavm</groupId>
+					<artifactId>teavm-metaprogramming-api</artifactId>
+					<version>${teavm.version}</version>
+					<scope>provided</scope>
+				</dependency>
+			</dependencies>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.apache.maven.plugins</groupId>
+						<artifactId>maven-surefire-plugin</artifactId>
+						<configuration>
+							<includes>
+								<include>**/*Test.java</include>
+								<include>**/TeaVMTestSuite.java</include>
+							</includes>
+							<systemPropertyVariables>
+								<teavm.junit.target>${project.build.directory}/js-tests</teavm.junit.target>
+								<teavm.junit.js>true</teavm.junit.js>
+								<teavm.junit.js.runner>browser-chrome</teavm.junit.js.runner>
+							</systemPropertyVariables>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+
+	</profiles>
 
 </project>

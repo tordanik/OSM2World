@@ -26,10 +26,12 @@ import org.osm2world.output.tileset.tiles_data.TilesetEntry;
 import org.osm2world.output.tileset.tiles_data.TilesetParentEntry;
 import org.osm2world.output.tileset.tiles_data.TilesetRoot;
 import org.osm2world.scene.mesh.LevelOfDetail;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.platform.json.JsonImplementationJvm;
 import org.osm2world.util.platform.json.JsonUtil;
 import org.osm2world.util.test.TestFileUtil;
 
+@JvmOnly("uses JsonImplementationJvm")
 public class TilesetTreeUtilTest {
 
 	static {

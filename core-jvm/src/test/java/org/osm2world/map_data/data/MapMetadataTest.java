@@ -7,8 +7,10 @@ import java.io.File;
 import java.io.IOException;
 
 import org.junit.Test;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.platform.json.JsonImplementationJvm;
 
+@JvmOnly("uses JsonImplementationJvm")
 public class MapMetadataTest {
 
 	static {

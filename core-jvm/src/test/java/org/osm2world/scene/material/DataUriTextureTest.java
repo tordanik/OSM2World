@@ -6,7 +6,9 @@ import static org.osm2world.scene.texcoord.NamedTexCoordFunction.GLOBAL_X_Z;
 import java.awt.*;
 
 import org.junit.Test;
+import org.osm2world.test.JvmOnly;
 
+@JvmOnly("uses AWT")
 public class DataUriTextureTest {
 
 	@Test

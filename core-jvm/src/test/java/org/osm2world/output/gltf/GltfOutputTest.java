@@ -16,10 +16,12 @@ import org.osm2world.scene.Scene;
 import org.osm2world.scene.material.Material;
 import org.osm2world.scene.mesh.ExtrusionGeometry;
 import org.osm2world.scene.mesh.Mesh;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.platform.image.ImageImplementationJvm;
 import org.osm2world.util.platform.json.JsonImplementationJvm;
 import org.osm2world.util.test.TestWorldModule;
 
+@JvmOnly("uses JsonImplementationJvm and ImageImplementationJvm")
 public class GltfOutputTest {
 
 	static {

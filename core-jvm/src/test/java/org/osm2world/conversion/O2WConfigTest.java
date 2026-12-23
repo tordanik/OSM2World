@@ -12,11 +12,13 @@ import java.util.Set;
 
 import org.junit.Test;
 import org.osm2world.scene.color.Color;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.enums.ForwardBackward;
 import org.osm2world.util.enums.LeftRight;
 import org.osm2world.util.enums.LeftRightBoth;
 import org.osm2world.util.platform.uri.HttpUriImplementationJvm;
 
+@JvmOnly("uses HttpUriImplementationJvm")
 public class O2WConfigTest {
 
 	static {

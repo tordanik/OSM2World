@@ -10,6 +10,7 @@ import java.io.IOException;
 
 import org.junit.Test;
 import org.osm2world.osm.data.OSMData;
+import org.osm2world.test.JvmOnly;
 
 import de.topobyte.osm4j.core.model.iface.OsmNode;
 import de.topobyte.osm4j.core.model.iface.OsmRelation;
@@ -17,6 +18,7 @@ import de.topobyte.osm4j.core.model.iface.OsmWay;
 import de.topobyte.osm4j.core.resolve.EntityNotFoundException;
 
 
+@JvmOnly
 public class OSMFileReaderTest {
 
 	@Test

@@ -7,7 +7,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 import org.junit.Test;
+import org.osm2world.test.JvmOnly;
 
+@JvmOnly("uses reflection")
 public class DefaultMaterialsTest {
 
 	/**

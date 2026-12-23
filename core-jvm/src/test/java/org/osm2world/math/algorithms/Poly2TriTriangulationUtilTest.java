@@ -11,9 +11,11 @@ import org.osm2world.math.VectorXZ;
 import org.osm2world.math.shapes.LineSegmentXZ;
 import org.osm2world.math.shapes.SimplePolygonXZ;
 import org.osm2world.math.shapes.TriangleXZ;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.util.exception.TriangulationException;
 
 
+@JvmOnly("poly2tri's logging library uses SecurityManager")
 public class Poly2TriTriangulationUtilTest {
 
 	private static final VectorXZ outlineA0 = new VectorXZ(-1.1f, -1.1f);

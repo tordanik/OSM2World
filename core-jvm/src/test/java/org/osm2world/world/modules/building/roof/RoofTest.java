@@ -13,8 +13,10 @@ import org.osm2world.map_data.creation.MapDataBuilder;
 import org.osm2world.map_data.data.TagSet;
 import org.osm2world.math.shapes.TriangleXYZ;
 import org.osm2world.scene.Scene;
+import org.osm2world.test.JvmOnly;
 import org.osm2world.world.modules.building.BuildingPart;
 
+@JvmOnly("uses O2WConverter")
 public class RoofTest {
 
 	/** tests that all known roof shapes can be constructed without exceptions or obvious geometry problems */
