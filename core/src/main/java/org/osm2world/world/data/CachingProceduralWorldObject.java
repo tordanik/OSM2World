@@ -19,7 +19,7 @@ abstract public class CachingProceduralWorldObject implements ProceduralWorldObj
 	private void fillTargetIfNecessary() {
 		if (target == null || (lod != null && getConfiguredLod() != null && lod != getConfiguredLod())) {
 			lod = getConfiguredLod();
-			target = new ProceduralWorldObject.Target();
+			target = new ProceduralWorldObject.Target(this);
 			buildMeshesAndModels(target);
 		}
 	}
@@ -27,7 +27,7 @@ abstract public class CachingProceduralWorldObject implements ProceduralWorldObj
 	@Override
 	public List<? extends MeshOrMeshWithMetadata> buildMeshes() {
 		fillTargetIfNecessary();
-		return target.meshesWithMetadata(this);
+		return target.meshesWithMetadata();
 	}
 
 	@Override

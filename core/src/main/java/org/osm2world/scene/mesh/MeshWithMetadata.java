@@ -15,13 +15,28 @@ import org.osm2world.world.data.WorldObject;
 
 public record MeshWithMetadata(@Nonnull Mesh mesh, @Nonnull MeshMetadata metadata) implements MeshOrMeshWithMetadata {
 
+	/**
+	 * Metadata related to the OSM elements a mesh was created from
+	 *
+	 * @param mapElement  the primary OSM element
+	 * @param extraElements  additional OSM elements, ordered from parent to child (e.g. building part of a building)
+	 * @param modelClass  the type of {@link WorldObject} this mesh belongs to
+	 */
 	public record ElementMetadata(
 			@Nullable MapRelationElement mapElement,
+			List<MapRelationElement> extraElements,
 			@Nullable Class<? extends WorldObject> modelClass
 	) {
+
+		public ElementMetadata(@Nullable MapRelationElement mapElement,
+				@Nullable Class<? extends WorldObject> modelClass) {
+			this(mapElement, List.of(), modelClass);
+		}
+
 		public static ElementMetadata forWorldObject(WorldObject object) {
 			return new ElementMetadata(object.getPrimaryMapElement().getElementWithId(), object.getClass());
 		}
+
 	}
 
 	public record MeshMetadata(@Nullable ElementMetadata elementMetadata,

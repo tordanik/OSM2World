@@ -819,7 +819,8 @@ public class IndoorWall {
 
 	void renderTo(ProceduralWorldObject.Target target) {
 
-		this.data.getBuildingPart().getBuilding().setLevelMetadataToTarget(target, this.data.getLevels());
+		this.data.getBuildingPart().getBuilding().setLevelMetadataToTarget(target, this.data.getLevels(),
+				this.data.getBuildingPart().getPrimaryMapElement());
 
 		double baseEle = data.getBuildingPart().getBuilding().getGroundLevelEle();
 
@@ -970,7 +971,7 @@ public class IndoorWall {
 
 		}
 
-		target.setCurrentMetadata(null);
+		target.setCurrentMetadata(null, null);
 
 	}
 

@@ -186,7 +186,7 @@ public class MeshStore {
 			}
 
 			if (!options.contains(MergeOption.MERGE_ELEMENTS)
-					&& !java.util.Objects.equals(m1.metadata().mapElement(), m2.metadata().mapElement())) {
+					&& !Objects.equals(m1.metadata().elementMetadata(), m2.metadata().elementMetadata())) {
 				return false;
 			}
 

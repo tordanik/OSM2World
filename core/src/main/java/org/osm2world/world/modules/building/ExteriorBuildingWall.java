@@ -397,7 +397,8 @@ public class ExteriorBuildingWall {
 				List<Level> levels = new ArrayList<>(levelsBySurface.get(surface));
 				levels.sort(comparingInt(l -> l.level));
 
-				buildingPart.building.setLevelMetadataToTarget(target, levels);
+				buildingPart.building.setLevelMetadataToTarget(target, levels,
+						buildingPart.getPrimaryMapElement());
 
 				Level lowestLevel = levels.get(0);
 				double totalLevelHeight = levels.stream().mapToDouble(l -> l.height).sum();
@@ -422,7 +423,7 @@ public class ExteriorBuildingWall {
 
 			}
 
-			target.setCurrentMetadata(null);
+			target.setCurrentMetadata(null, null);
 
 		}
 

@@ -5,21 +5,16 @@ import static org.osm2world.util.test.TestFileUtil.getTestFile;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 import org.junit.Test;
 import org.osm2world.O2WConverter;
 import org.osm2world.map_data.creation.MapDataBuilder;
-import org.osm2world.map_data.data.MapArea;
-import org.osm2world.map_data.data.MapData;
-import org.osm2world.map_data.data.MapNode;
-import org.osm2world.map_data.data.TagSet;
+import org.osm2world.map_data.data.*;
 import org.osm2world.osm.creation.OSMFileReader;
 import org.osm2world.scene.Scene;
 import org.osm2world.scene.material.DefaultMaterials;
+import org.osm2world.scene.mesh.MeshWithMetadata;
 import org.osm2world.test.JvmOnly;
 import org.osm2world.util.test.TestFileUtil;
 
@@ -155,6 +150,51 @@ public class BuildingModuleTest {
 				DefaultMaterials.ROOF_DEFAULT.defaultAppearance().equals(it.asMesh().material)));
 
 		assertFalse(scene.getMeshes().isEmpty());
+
+	}
+
+	@Test
+	public void testBuildingMetadata() {
+
+		var builder = new MapDataBuilder();
+
+		List<MapNode> nodes = List.of(
+				builder.createNode(0, 0),
+				builder.createNode(15, 0),
+				builder.createNode(15, 10),
+				builder.createNode(0, 10)
+		);
+
+		MapArea buildingArea = builder.createWayArea(nodes,
+				TagSet.of("building", "yes"));
+
+		MapArea partBottom = builder.createWayArea(nodes,
+				TagSet.of("building:part", "yes", "building:levels", "1"));
+		MapArea partTop = builder.createWayArea(nodes,
+				TagSet.of("building:part", "yes", "building:levels", "2", "building:min_level", "1"));
+
+		MapData mapData = builder.build();
+		new O2WConverter().convert(mapData, null);
+
+		if (!(buildingArea.getPrimaryRepresentation() instanceof Building building)) {
+			fail();
+		} else {
+
+			assertEquals(2, building.getParts().size());
+
+			Set<MapRelationElement> extraMetadataElements = new HashSet<>();
+
+			for (MeshWithMetadata mesh : building.buildMeshesWithMetadata(true)) {
+				var elementMetadata = mesh.metadata().elementMetadata();
+				assertNotNull(elementMetadata);
+				assertSame(buildingArea, elementMetadata.mapElement());
+				assertFalse(elementMetadata.extraElements().isEmpty());
+				extraMetadataElements.add(elementMetadata.extraElements().get(0));
+			}
+
+			assertEquals(Set.of(partBottom, partTop), extraMetadataElements);
+
+		}
 
 	}
 

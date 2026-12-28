@@ -39,7 +39,8 @@ public class Ceiling {
 
 		if (polygon != null) {
 
-            buildingPart.getBuilding().setLevelMetadataToTarget(target, List.of(level + 1));
+            buildingPart.getBuilding().setLevelMetadataToTarget(target, List.of(level + 1),
+                    buildingPart.getPrimaryMapElement());
 
             double floorEle = buildingPart.getBuilding().getGroundLevelEle() + floorHeight - 0.001;
 

@@ -60,7 +60,8 @@ public class IndoorFloor {
             ceiling.renderTo(target);
         }
 
-		buildingPart.getBuilding().setLevelMetadataToTarget(target, List.of(level));
+		buildingPart.getBuilding().setLevelMetadataToTarget(target, List.of(level),
+				buildingPart.getPrimaryMapElement());
 
 		if (polygon != null) {
 
@@ -94,7 +95,7 @@ public class IndoorFloor {
 
         }
 
-		target.setCurrentMetadata(null);
+		target.setCurrentMetadata(null, null);
 
     }
 

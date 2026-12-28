@@ -1,6 +1,7 @@
 package org.osm2world.world.data;
 
 import static java.util.Objects.requireNonNullElse;
+import static org.osm2world.scene.mesh.MeshWithMetadata.ElementMetadata;
 import static org.osm2world.scene.mesh.MeshWithMetadata.MeshMetadata;
 
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.function.Function;
 
 import javax.annotation.Nullable;
 
+import org.osm2world.map_data.data.MapRelationElement;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.output.CommonTarget;
 import org.osm2world.scene.mesh.*;
@@ -27,6 +29,8 @@ public interface ProceduralWorldObject extends WorldObject {
 
 	class Target implements CommonTarget {
 
+		private final @Nullable ProceduralWorldObject worldObject;
+
 		protected final List<MeshWithMetadata> meshes = new ArrayList<>();
 		protected final List<ModelInstance> subModels = new ArrayList<>();
 		protected final List<AttachmentSurface> attachmentSurfaces = new ArrayList<>();
@@ -35,7 +39,12 @@ public interface ProceduralWorldObject extends WorldObject {
 		private List<String> currentAttachmentTypes = List.of();
 		private @Nullable WorldObject currentAttachmentObject = null;
 		private @Nullable Function<VectorXZ, Double> currentBaseEleFunction = null;
-		private Map<String, Object> currentMetadata = Map.of();
+		private List<MapRelationElement> currentMetadataElements = List.of();
+		private Map<String, Object> currentMetadataProperties = Map.of();
+
+		public Target(@Nullable ProceduralWorldObject worldObject) {
+    		this.worldObject = worldObject;
+		}
 
 		public @Nullable LODRange getCurrentLodRange() {
 			return currentLodRange;
@@ -61,8 +70,10 @@ public interface ProceduralWorldObject extends WorldObject {
 		}
 
 		/** sets metadata for meshes which are drawn after this call */
-		public void setCurrentMetadata(@Nullable Map<String, Object> metadata) {
-			this.currentMetadata = requireNonNullElse(metadata, Map.of());
+		public void setCurrentMetadata(@Nullable List<MapRelationElement> extraElements,
+				@Nullable Map<String, Object> extraProperties) {
+			this.currentMetadataElements = requireNonNullElse(extraElements, List.of());
+			this.currentMetadataProperties = requireNonNullElse(extraProperties, Map.of());
 		}
 
 		@Override
@@ -72,7 +83,18 @@ public interface ProceduralWorldObject extends WorldObject {
 				mesh = new Mesh(mesh.geometry, mesh.material, currentLodRange.min(), currentLodRange.max());
 			}
 
-			MeshMetadata metadata = new MeshMetadata(null, null, currentMetadata);
+			ElementMetadata elementMetadata = null;
+
+			if (!currentMetadataElements.isEmpty() && worldObject != null) {
+				var tmpM = ElementMetadata.forWorldObject(worldObject);
+				elementMetadata = new ElementMetadata(tmpM.mapElement(), currentMetadataElements, tmpM.modelClass());
+			} else if (!currentMetadataElements.isEmpty()) {
+				elementMetadata = new ElementMetadata(null, currentMetadataElements, null);
+			} else if (worldObject != null) {
+				elementMetadata = ElementMetadata.forWorldObject(worldObject);
+			}
+
+			MeshMetadata metadata = new MeshMetadata(elementMetadata, currentMetadataProperties);
 
 			meshes.add(new MeshWithMetadata(mesh, metadata));
 
@@ -90,35 +112,29 @@ public interface ProceduralWorldObject extends WorldObject {
 			return meshes.stream().map(MeshOrMeshWithMetadata::asMesh).toList();
 		}
 
-		List<MeshWithMetadata> meshesWithMetadata(ProceduralWorldObject worldObject) {
-			List<MeshWithMetadata> result = new ArrayList<>(meshes.size());
-			for (MeshWithMetadata m : meshes) {
-				var metadata = new MeshMetadata(worldObject.getPrimaryMapElement().getElementWithId(),
-						worldObject.getClass(), m.metadata().extraProperties());
-				result.add(new MeshWithMetadata(m.mesh(), metadata));
-			}
-			return result;
+		List<MeshWithMetadata> meshesWithMetadata() {
+			return List.copyOf(meshes);
 		}
 
 	}
 
 	@Override
 	default List<? extends MeshOrMeshWithMetadata> buildMeshes() {
-		var target = new Target();
+		var target = new Target(this);
 		buildMeshesAndModels(target);
-		return target.meshesWithMetadata(this);
+		return target.meshesWithMetadata();
 	}
 
 	@Override
 	default List<ModelInstance> getSubModels() {
-		var target = new Target();
+		var target = new Target(this);
 		buildMeshesAndModels(target);
 		return target.subModels;
 	}
 
 	@Override
 	default Collection<AttachmentSurface> getAttachmentSurfaces() {
-		var target = new Target();
+		var target = new Target(this);
 		buildMeshesAndModels(target);
 		return target.attachmentSurfaces;
 	}

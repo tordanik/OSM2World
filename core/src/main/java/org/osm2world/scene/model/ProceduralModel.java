@@ -14,7 +14,7 @@ public interface ProceduralModel extends Model {
 
 	@Override
 	default List<Mesh> buildMeshes(InstanceParameters params) {
-		ProceduralWorldObject.Target target = new ProceduralWorldObject.Target();
+		ProceduralWorldObject.Target target = new ProceduralWorldObject.Target(null);
 		this.render(target, params);
 		return target.meshes();
 	}

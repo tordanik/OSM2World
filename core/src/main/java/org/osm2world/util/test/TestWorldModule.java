@@ -55,7 +55,7 @@ public class TestWorldModule extends AbstractModule {
 		@Override
 		public void buildMeshesAndModels(Target target) {
 
-			target.setCurrentMetadata(Map.of("testKey", "1"));
+			target.setCurrentMetadata(null, Map.of("testKey", "1"));
 
 			VectorXYZ base = node.getPos().xyz(0);
 

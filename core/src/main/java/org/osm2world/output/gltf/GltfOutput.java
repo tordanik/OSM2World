@@ -998,6 +998,10 @@ public class GltfOutput extends AbstractOutput {
 			extras.put("level", metadata.extraProperties().get("level"));
 		}
 
+		if (metadata.elementMetadata() != null) {
+			extras.put("extraElements", metadata.elementMetadata().extraElements().stream().map(Object::toString).toList());
+		}
+
 		node.extras = extras;
 
 	}

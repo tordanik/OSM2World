@@ -1,6 +1,7 @@
 package org.osm2world.world.modules.building;
 
 import static java.lang.Double.POSITIVE_INFINITY;
+import static java.util.Arrays.asList;
 import static org.osm2world.map_elevation.data.GroundState.ON;
 import static org.osm2world.math.algorithms.CAGUtil.subtractPolygons;
 import static org.osm2world.math.algorithms.GeometryUtil.roughlyContains;
@@ -206,18 +207,21 @@ public class Building extends CachingProceduralWorldObject implements AreaWorldO
 	}
 
 	/**
-	 * Sets level metadata to the target if {@link #exportLevelMetadata()} is true.
+	 * Sets metadata to the target.
+	 * Includes element metadata and, if {@link #exportLevelMetadata()} is true, level metadata.
 	 *
 	 * @param levels  list of {@link LevelAndHeightData.Level} objects or Integer values
 	 */
-	public void setLevelMetadataToTarget(Target target, List<?> levels) {
+	public void setLevelMetadataToTarget(Target target, List<?> levels, MapRelationElement... elements) {
 		if (exportLevelMetadata()) {
 			List<String> levelValues = levels.stream()
 					.filter(l -> l instanceof LevelAndHeightData.Level || l instanceof Integer)
 					.mapToInt(l -> l instanceof LevelAndHeightData.Level level ? level.level : (int) l)
 					.mapToObj(Integer::toString)
 					.toList();
-			target.setCurrentMetadata(Map.of("level", String.join(";", levelValues)));
+			target.setCurrentMetadata(asList(elements), Map.of("level", String.join(";", levelValues)));
+		} else {
+			target.setCurrentMetadata(asList(elements), Map.of());
 		}
 	}
 

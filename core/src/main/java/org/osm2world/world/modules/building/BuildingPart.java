@@ -466,11 +466,12 @@ public class BuildingPart implements AreaWorldObject, ProceduralWorldObject {
 		List<Level> roofLevels = levelStructure.levels(EnumSet.of(LevelType.ROOF));
 		building.setLevelMetadataToTarget(target, (!roofLevels.isEmpty())
 				? roofLevels.stream().map(l -> l.level + 1).toList()
-				: List.of(levelStructure.levels.size()));
+				: List.of(levelStructure.levels.size()),
+				area);
 
 		roof.renderTo(target, building.getGroundLevelEle() + levelStructure.heightWithoutRoof());
 
-		target.setCurrentMetadata(null);
+		target.setCurrentMetadata(List.of(area), null);
 
 		/* bottom */
 
@@ -484,6 +485,8 @@ public class BuildingPart implements AreaWorldObject, ProceduralWorldObject {
 		if (buildingPartInterior != null) {
 			buildingPartInterior.buildMeshesAndModels(target);
 		}
+
+		target.setCurrentMetadata(null, null);
 
 	}
 
