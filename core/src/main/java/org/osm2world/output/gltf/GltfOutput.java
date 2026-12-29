@@ -990,20 +990,7 @@ public class GltfOutput extends AbstractOutput {
 	}
 
 	private static void addExtrasToMeshNode(GltfNode node, MeshWithMetadata.MeshMetadata metadata, O2WConfig config) {
-
-		Map<String, Object> extras = new HashMap<>();
-
-		if (!"false".equals(config.exportLevels())
-				&& metadata.extraProperties().containsKey("level")) {
-			extras.put("level", metadata.extraProperties().get("level"));
-		}
-
-		if (metadata.elementMetadata() != null) {
-			extras.put("extraElements", metadata.elementMetadata().extraElements().stream().map(Object::toString).toList());
-		}
-
-		node.extras = extras;
-
+		node.extras = metadata.toJsonMap(config);
 	}
 
 	private Pair<GltfFlavor, Compression> guessFlavorAndCompression(String fileName) {

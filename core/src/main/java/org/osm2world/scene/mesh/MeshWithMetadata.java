@@ -4,12 +4,15 @@ import static com.google.common.base.Objects.equal;
 import static java.util.stream.Collectors.toList;
 import static org.osm2world.scene.mesh.Geometry.combine;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+import org.osm2world.conversion.O2WConfig;
 import org.osm2world.map_data.data.MapRelationElement;
 import org.osm2world.world.data.WorldObject;
 
@@ -67,6 +70,31 @@ public record MeshWithMetadata(@Nonnull Mesh mesh, @Nonnull MeshMetadata metadat
 			return "{" + mapElement() + ", "
 					+ (modelClass() == null ? null : modelClass().getSimpleName())
 					+ (extraProperties.isEmpty() ? "" : (", " + extraProperties)) + "}";
+		}
+
+		/**
+		 * returns this metadata in a Map structure intended for conversion to JSON
+		 *
+		 * @param config  decides which metadata to include
+		 */
+		public @Nonnull Map<String, Object> toJsonMap(O2WConfig config) {
+
+			Map<String, Object> extras = new HashMap<>();
+
+			if (!"false".equals(config.exportLevels())
+					&& extraProperties.containsKey("level")) {
+				extras.put("level", extraProperties.get("level"));
+			}
+
+			if (elementMetadata != null) {
+				List<MapRelationElement> elements = new ArrayList<>(elementMetadata.extraElements.size() + 1);
+				if (elementMetadata.mapElement != null) { elements.add(elementMetadata.mapElement); }
+				elements.addAll((elementMetadata.extraElements));
+				extras.put("elements", elements.stream().map(Object::toString).toList());
+			}
+
+			return extras;
+
 		}
 
 	}
