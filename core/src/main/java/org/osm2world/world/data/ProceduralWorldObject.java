@@ -86,8 +86,10 @@ public interface ProceduralWorldObject extends WorldObject {
 			ElementMetadata elementMetadata = null;
 
 			if (!currentMetadataElements.isEmpty() && worldObject != null) {
-				var tmpM = ElementMetadata.forWorldObject(worldObject);
-				elementMetadata = new ElementMetadata(tmpM.mapElement(), currentMetadataElements, tmpM.modelClass());
+				ElementMetadata tmpM = ElementMetadata.forWorldObject(worldObject);
+				List<MapRelationElement> extraElements = currentMetadataElements.stream()
+						.filter(it -> !it.equals(tmpM.mapElement())).toList();
+				elementMetadata = new ElementMetadata(tmpM.mapElement(), extraElements, tmpM.modelClass());
 			} else if (!currentMetadataElements.isEmpty()) {
 				elementMetadata = new ElementMetadata(null, currentMetadataElements, null);
 			} else if (worldObject != null) {
