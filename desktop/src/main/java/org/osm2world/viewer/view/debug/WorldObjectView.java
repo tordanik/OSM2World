@@ -36,7 +36,7 @@ public class WorldObjectView extends DebugView {
 		output.setXZBoundary(scene.getBoundary());
 
 		// write scene to MeshStore first to allow filtering
-		MeshStore meshStore = Scene.sceneToMeshes(scene, config, this::includeMesh);
+		MeshStore meshStore = Scene.sceneToMeshes(scene, config, null, this::includeMesh);
 
 		forEach(meshStore.meshesWithMetadata(), output::drawMesh);
 

@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -122,7 +123,7 @@ public final class Scene {
 		config = requireNonNullElse(config, new O2WConfig());
 
 		if (!this.meshStoreCache.containsKey(config)) {
-			var meshStore = sceneToMeshes(this, config, null);
+			var meshStore = sceneToMeshes(this, config, null,null);
 			this.meshStoreCache.put(config, meshStore);
 		}
 
@@ -135,10 +136,15 @@ public final class Scene {
 	 * Used internally to power methods such as {@link #getMeshes()},
 	 * but can also be used directly if the extra control over mesh filtering is necessary.
 	 *
+	 * @param objectFilter   optional filter to include only some top-level world objects (along with their children).
+	 *                       Unlike includeFilter, this is applied before the meshes of an object are built,
+	 *                       so meshes are never built for excluded objects. This makes it much faster than
+	 *                       includeFilter if most objects are excluded.
 	 * @param includeFilter  optional filter to include only some meshes in the result.
-	 *                       This filtering occurs in addition to any filtering effects of config options.
+	 * 	 *                   This filtering occurs in addition to any filtering effects of config options.
 	 */
 	public static @Nonnull MeshStore sceneToMeshes(@Nonnull Scene scene, @Nonnull O2WConfig config,
+			@Nullable Predicate<WorldObject> objectFilter,
 			@Nullable BiPredicate<WorldObject, MeshWithMetadata> includeFilter) {
 
 		BiPredicate<WorldObject, MeshWithMetadata> filter = (o, m) ->
@@ -148,6 +154,7 @@ public final class Scene {
 		MeshStore meshStore = new MeshStore();
 
 		forEach(scene.getWorldObjects(false), (WorldObject o) -> {
+			if (objectFilter != null && !objectFilter.test(o)) return;
 			for (MeshWithMetadata meshWithMetadata : o.buildMeshesWithMetadata(true)) {
 				if (filter.test(o, meshWithMetadata)) {
 					meshStore.addMesh(meshWithMetadata);

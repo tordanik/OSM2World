@@ -33,7 +33,7 @@ public interface DrawBasedOutput extends Output, CommonTarget {
 	 */
 	default void outputScene(Scene scene, boolean keepOpen) {
 
-		MeshStore meshes = Scene.sceneToMeshes(scene, this.getConfig(), null);
+		MeshStore meshes = Scene.sceneToMeshes(scene, this.getConfig(), null, null);
 
 		forEach(meshes.meshesWithMetadata(), this::drawMesh);
 

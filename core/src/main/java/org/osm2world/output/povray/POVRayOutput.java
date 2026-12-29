@@ -103,7 +103,7 @@ public class POVRayOutput extends AbstractOutput {
 
 		append("\n\n//\n//Map data\n//\n\n");
 
-		MeshStore meshStore = Scene.sceneToMeshes(scene, this.getConfig(), null);
+		MeshStore meshStore = Scene.sceneToMeshes(scene, this.getConfig(), null, null);
 
 		for (var mesh : meshStore.meshes()) {
 

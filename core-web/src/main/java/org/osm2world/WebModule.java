@@ -6,8 +6,8 @@ import static org.osm2world.scene.mesh.NameUtil.getMaterialName;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.*;
-import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import javax.annotation.Nullable;
 
@@ -28,11 +28,7 @@ import org.osm2world.util.platform.uri.HttpUriImplementationBrowser;
 import org.osm2world.world.attachment.AttachmentConnector;
 import org.osm2world.world.data.WorldObject;
 import org.teavm.jso.*;
-import org.teavm.jso.core.JSArray;
-import org.teavm.jso.core.JSBoolean;
-import org.teavm.jso.core.JSNumber;
-import org.teavm.jso.core.JSObjects;
-import org.teavm.jso.core.JSString;
+import org.teavm.jso.core.*;
 import org.teavm.jso.function.JSConsumer;
 
 /**
@@ -306,16 +302,16 @@ public class WebModule {
 		private static O2WMesh[] sceneToMeshArray(Scene scene, List<String> filterIds,
 				org.osm2world.conversion.O2WConfig config) {
 
-			BiPredicate<WorldObject, MeshWithMetadata> filter = (w, m) -> true;
+			Predicate<WorldObject> objectFilter = null;
 
 			if (!filterIds.isEmpty()) {
 				List<String> expandedFilterIds = expandRelations(scene.getMapData(), filterIds);
-				filter = (worldObject, m) -> getAncestorsAndAttachmentTargets(worldObject).stream()
+				objectFilter = worldObject -> getAncestorsAndAttachmentTargets(worldObject).stream()
 								.map(o -> o.getPrimaryMapElement().getElementWithId().toString())
 								.anyMatch(expandedFilterIds::contains);
 			}
 
-			MeshStore meshStore = Scene.sceneToMeshes(scene, config, filter);
+			MeshStore meshStore = Scene.sceneToMeshes(scene, config, objectFilter, null);
 
 			var mergeOptions = EnumSet.of(MeshStore.MergeMeshes.MergeOption.SINGLE_COLOR_MESHES);
 			if (!config.keepOsmElements()) {
