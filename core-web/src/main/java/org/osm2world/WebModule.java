@@ -290,7 +290,7 @@ public class WebModule {
 
 					Scene scene = o2w.convert(osmReader, null, null);
 
-					O2WMesh[] meshArray = sceneToMeshArray(scene, filterIds, config);
+					O2WMesh[] meshArray = sceneToMeshArray(scene, filterIds, o2wConfig);
 					onSuccess.accept(JSArray.of(meshArray));
 
 				} catch (Exception e) {
@@ -303,7 +303,8 @@ public class WebModule {
 
 		}
 
-		private static O2WMesh[] sceneToMeshArray(Scene scene, List<String> filterIds, O2WConfig config) {
+		private static O2WMesh[] sceneToMeshArray(Scene scene, List<String> filterIds,
+				org.osm2world.conversion.O2WConfig config) {
 
 			BiPredicate<WorldObject, MeshWithMetadata> filter = (w, m) -> true;
 
@@ -314,13 +315,13 @@ public class WebModule {
 								.anyMatch(expandedFilterIds::contains);
 			}
 
-			MeshStore meshStore = Scene.sceneToMeshes(scene, config.config, filter);
+			MeshStore meshStore = Scene.sceneToMeshes(scene, config, filter);
 
 			var mergeOptions = EnumSet.of(MeshStore.MergeMeshes.MergeOption.SINGLE_COLOR_MESHES);
-			if (!config.config.keepOsmElements()) {
+			if (!config.keepOsmElements()) {
 				mergeOptions.add(MeshStore.MergeMeshes.MergeOption.MERGE_ELEMENTS);
 			}
-			if ("false".equals(config.config.exportLevels())) {
+			if ("false".equals(config.exportLevels())) {
 				mergeOptions.add(MeshStore.MergeMeshes.MergeOption.MERGE_METADATA_PROPERTIES);
 			}
 
@@ -336,9 +337,9 @@ public class WebModule {
 			for (int index = 0; index < meshes.size(); index++) {
 				Mesh mesh = meshes.get(index).mesh();
 				webMeshes.add(new O2WMesh("Mesh_" + index,
-						requireNonNullElse(getMaterialName(mesh.material, config.config), "Material_" + index),
+						requireNonNullElse(getMaterialName(mesh.material, config), "Material_" + index),
 						mesh.material, mesh.geometry.asTriangles(),
-						meshes.get(index).metadata().toJsonMap(config.config)));
+						meshes.get(index).metadata().toJsonMap(config)));
 			}
 
 			return webMeshes.toArray(O2WMesh[]::new);
