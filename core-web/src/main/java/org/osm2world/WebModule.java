@@ -4,7 +4,6 @@ import static java.util.Objects.requireNonNullElse;
 import static org.osm2world.scene.mesh.NameUtil.getMaterialName;
 
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -278,22 +277,27 @@ public class WebModule {
 
 			new Thread(() -> {
 
-				var o2wConfig = config != null ? config.getConfig()
-						: new org.osm2world.conversion.O2WConfig(Map.of("lod", "3"));
-				var o2w = new O2WConverterImpl(o2wConfig, List.of());
+				O2WMesh[] meshArray;
 
 				try {
 
+					var o2wConfig = config != null ? config.getConfig()
+							: new org.osm2world.conversion.O2WConfig(Map.of("lod", "3"));
+					var o2w = new O2WConverterImpl(o2wConfig, List.of());
+
 					Scene scene = o2w.convert(osmReader, null, null);
 
-					O2WMesh[] meshArray = sceneToMeshArray(scene, filterIds, o2wConfig);
-					onSuccess.accept(JSArray.of(meshArray));
+					meshArray = sceneToMeshArray(scene, filterIds, o2wConfig);
 
-				} catch (Exception e) {
+				} catch (Throwable e) {
 					if (onError != null) {
-						onError.accept(e.getMessage());
+						onError.accept(errorMessage(e));
 					}
+					return;
 				}
+
+				// outside the try block, so that exceptions from the callback don't cause another (error) callback
+				onSuccess.accept(JSArray.of(meshArray));
 
 			}).start();
 
@@ -417,15 +421,35 @@ public class WebModule {
 		JSConsumer<String> handleError = (onError != null) ? onError : System.err::println;
 
 		new Thread(() -> {
+
+			O2WConfig config;
+
 			try {
 				Map<String, ?> properties = jsObjectToMap(extraProperties);
-				var config = new org.osm2world.conversion.O2WConfig(properties, new URI(uri));
-				onSuccess.accept(new O2WConfig(config));
-			} catch (URISyntaxException e) {
-				handleError.accept(e.getMessage());
+				config = new O2WConfig(new org.osm2world.conversion.O2WConfig(properties, new URI(uri)));
+			} catch (Throwable e) {
+				handleError.accept(errorMessage(e));
+				return;
 			}
+
+			// outside the try block, so that exceptions from the callback don't cause another (error) callback
+			onSuccess.accept(config);
+
 		}).start();
 
+	}
+
+	/**
+	 * returns a message describing a {@link Throwable} for error callbacks, including the messages of its causes
+	 * (e.g. the reason why a config file could not be loaded)
+	 */
+	private static String errorMessage(Throwable throwable) {
+		List<String> messages = new ArrayList<>();
+		for (Throwable t = throwable; t != null && messages.size() < 10; t = (t.getCause() != t) ? t.getCause() : null) {
+			String message = t.getMessage();
+			messages.add((message == null || message.isBlank()) ? t.getClass().getName() : message);
+		}
+		return String.join(": ", messages);
 	}
 
 	@JSBody(params = {"obj"}, script = "return Object.keys(obj);")
