@@ -1,6 +1,7 @@
 package org.osm2world.map_data.creation;
 
 import static de.topobyte.osm4j.core.model.util.OsmModelUtil.*;
+import static java.lang.Math.max;
 import static java.util.Arrays.asList;
 import static java.util.Collections.emptyList;
 import static org.osm2world.map_data.data.MapRelation.Membership;
@@ -418,7 +419,9 @@ public class OSMToMapDataConverter {
 	private static void calculateIntersectionsInMapData(MapData mapData) {
 
 		AxisAlignedRectangleXZ bounds = mapData.getDataBoundary().pad(10);
-		SpatialIndex<MapElement> index = new IndexGrid<>(bounds, bounds.sizeX() / 1000, bounds.sizeZ() / 1000);
+		double cellSizeX = max(bounds.sizeX() / 1000, 10.0);
+		double cellSizeZ = max(bounds.sizeZ() / 1000, 10.0);
+		SpatialIndex<MapElement> index = new IndexGrid<>(bounds, cellSizeX, cellSizeZ);
 
 		for (MapElement e1 : mapData.getMapElements()) {
 
