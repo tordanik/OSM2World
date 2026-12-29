@@ -29,6 +29,10 @@ import org.osm2world.world.attachment.AttachmentConnector;
 import org.osm2world.world.data.WorldObject;
 import org.teavm.jso.*;
 import org.teavm.jso.core.JSArray;
+import org.teavm.jso.core.JSBoolean;
+import org.teavm.jso.core.JSNumber;
+import org.teavm.jso.core.JSObjects;
+import org.teavm.jso.core.JSString;
 import org.teavm.jso.function.JSConsumer;
 
 /**
@@ -82,6 +86,8 @@ public class WebModule {
 		private final int[] indices;
 		private final float[] normals;
 		private final float[] uvs;
+
+		private final @Nullable JSObject metadata;
 
 		@JSExport
 		public String name() {
@@ -148,10 +154,21 @@ public class WebModule {
 			return uvs;
 		}
 
-		public O2WMesh(String name, String materialName, Material material, TriangleGeometry geom) {
+		/**
+		 * Returns a JavaScript object with metadata, such as the ids of the OSM elements this mesh represents.
+		 * This is null if there is no metadata for this mesh.
+		 */
+		@JSExport
+		public @Nullable JSObject metadata() {
+			return metadata;
+		}
+
+		public O2WMesh(String name, String materialName, Material material, TriangleGeometry geom,
+				Map<String, Object> metadata) {
 
 			this.name = name;
 			this.materialName = materialName;
+			this.metadata = metadata.isEmpty() ? null : toJSObject(metadata);
 
 			/* material fields */
 
@@ -312,15 +329,16 @@ public class WebModule {
 					new MeshStore.EmulateTextureLayers(),
 					new MeshStore.MergeMeshes(mergeOptions)
 			));
-			List<Mesh> meshes = meshStore.meshes();
+			List<MeshWithMetadata> meshes = meshStore.meshesWithMetadata();
 
 			List<O2WMesh> webMeshes = new ArrayList<>();
 
-			for (Mesh mesh : meshes) {
-				int index = meshes.indexOf(mesh);
+			for (int index = 0; index < meshes.size(); index++) {
+				Mesh mesh = meshes.get(index).mesh();
 				webMeshes.add(new O2WMesh("Mesh_" + index,
 						requireNonNullElse(getMaterialName(mesh.material, config.config), "Material_" + index),
-						mesh.material, mesh.geometry.asTriangles()));
+						mesh.material, mesh.geometry.asTriangles(),
+						meshes.get(index).metadata().toJsonMap(config.config)));
 			}
 
 			return webMeshes.toArray(O2WMesh[]::new);
@@ -419,6 +437,9 @@ public class WebModule {
 	@JSBody(params = {"obj", "key"}, script = "return obj[key];")
 	private static native JSObject getProperty(JSObject obj, String key);
 
+	@JSBody(params = {"obj", "key", "value"}, script = "obj[key] = value;")
+	private static native void setProperty(JSObject obj, String key, JSObject value);
+
 	@JSBody(params = {"value"}, script = "return Array.isArray(value);")
 	private static native boolean isArray(JSObject value);
 
@@ -438,6 +459,27 @@ public class WebModule {
 			}
 		}
 		return map;
+	}
+
+	/** converts a JSON-like structure of maps, lists and simple values to the equivalent JavaScript value */
+	private static @Nullable JSObject toJSObject(@Nullable Object value) {
+		if (value == null) {
+			return null;
+		} else if (value instanceof Map<?, ?> map) {
+			JSObject result = JSObjects.create();
+			map.forEach((k, v) -> setProperty(result, k.toString(), toJSObject(v)));
+			return result;
+		} else if (value instanceof Collection<?> collection) {
+			JSArray<JSObject> result = new JSArray<>();
+			collection.forEach(it -> result.push(toJSObject(it)));
+			return result;
+		} else if (value instanceof Number n) {
+			return JSNumber.valueOf(n.doubleValue());
+		} else if (value instanceof Boolean b) {
+			return JSBoolean.valueOf(b);
+		} else {
+			return JSString.valueOf(value.toString());
+		}
 	}
 
 }
