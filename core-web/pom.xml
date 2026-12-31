@@ -99,6 +99,30 @@
 					</execution>
 				</executions>
 			</plugin>
+
+			<!-- Puts the TypeScript declarations next to the JavaScript module -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-resources-plugin</artifactId>
+				<version>3.3.1</version>
+				<executions>
+					<execution>
+						<id>typescript-declarations</id>
+						<phase>process-classes</phase>
+						<goals>
+							<goal>copy-resources</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.directory}/generated/js/teavm</outputDirectory>
+							<resources>
+								<resource>
+									<directory>src/main/typescript</directory>
+								</resource>
+							</resources>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 

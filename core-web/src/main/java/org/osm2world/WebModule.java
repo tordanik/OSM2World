@@ -248,7 +248,7 @@ public class WebModule {
 		}
 
 		/**
-		 * Sets an {@link O2WConfig} object with settings that controls various aspects of OSM2World.
+		 * Sets an object with settings that control various aspects of OSM2World for subsequent conversions.
 		 * If this method isn't called or the config is set to null, this converter will use default values.
 		 *
 		 * @param config  OSM2World configuration received from loadConfig, can be null
