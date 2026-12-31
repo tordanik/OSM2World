@@ -18,6 +18,7 @@ import org.osm2world.math.VectorXYZ;
 import org.osm2world.math.VectorXZ;
 import org.osm2world.osm.creation.JsonStringReader;
 import org.osm2world.scene.Scene;
+import org.osm2world.scene.color.Color;
 import org.osm2world.scene.material.*;
 import org.osm2world.scene.mesh.Mesh;
 import org.osm2world.scene.mesh.MeshStore;
@@ -186,7 +187,9 @@ public class WebModule {
 			this.clampTextures = textureLayer != null && textureLayer.baseColorTexture.wrap != TextureData.Wrap.REPEAT;
 			this.transparency = material.transparency() != Material.Transparency.FALSE;
 
-			this.color = material.color().getColorComponents(null);
+			// like other outputs, only tint textures which are meant to be tinted
+			Color color = (textureLayer != null && !textureLayer.colorable) ? Color.WHITE : material.color();
+			this.color = color.getColorComponents(null);
 
 			/* geometry fields */
 
