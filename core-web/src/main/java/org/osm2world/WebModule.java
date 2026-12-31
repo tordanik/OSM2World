@@ -224,7 +224,7 @@ public class WebModule {
 			if (textureLayer != null) {
 				TextureData texture = getTexture.apply(textureLayer);
 				if (texture instanceof UriTexture t) {
-					return t.getUri().getPath();
+					return t.getUri().toString();
 				} else if (texture instanceof CompositeTexture t) {
 					return getTexturePath(textureLayer, x -> t.textureB);
 				}
@@ -432,7 +432,9 @@ public class WebModule {
 				Map<String, ?> properties = isNullOrUndefined(extraProperties)
 						? Map.of()
 						: configPropertiesToMap(extraProperties);
-				config = new O2WConfig(new org.osm2world.conversion.O2WConfig(properties, new URI(uri)));
+				// an absolute URI, so that texture URIs resolved against it are absolute as well
+				URI absoluteUri = new URI(absoluteUrl(uri));
+				config = new O2WConfig(new org.osm2world.conversion.O2WConfig(properties, absoluteUri));
 			} catch (Throwable e) {
 				handleError.accept(errorMessage(e));
 				return;
@@ -469,6 +471,10 @@ public class WebModule {
 
 	@JSBody(params = {"value"}, script = "return Array.isArray(value);")
 	private static native boolean isArray(JSObject value);
+
+	/** Resolves a URL against the location of the page or worker, as fetch does */
+	@JSBody(params = {"url"}, script = "try { return new URL(url, globalThis.location && globalThis.location.href).href; } catch (e) { return url; }")
+	private static native String absoluteUrl(String url);
 
 	/** whether a value from JavaScript is null or undefined (unlike a null check in Java, which misses undefined) */
 	@JSBody(params = {"value"}, script = "return value == null;")
