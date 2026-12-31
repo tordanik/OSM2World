@@ -5,6 +5,7 @@ import static org.osm2world.scene.mesh.NameUtil.getMaterialName;
 
 import java.net.URI;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -260,15 +261,16 @@ public class WebModule {
 		 *
 		 * @param osmJson  a JSON string
 		 * @param onSuccess  callback which will receive an array of WebMesh objects if the conversion succeeds
-		 * @param onError   optional error callback, can be null
-		 * @param options   object with extra options, can be null
+		 * @param onError   optional error callback, which receives an error message. Can be null or undefined.
+		 * @param options   object with extra options. Can be null or undefined.
 		 */
 		@JSExport
 		public void convertJson(String osmJson,
-				JSConsumer<JSArray<O2WMesh>> onSuccess, @Nullable JSConsumer<String> onError,
-				JSObject options) {
+				JSConsumer<JSArray<O2WMesh>> onSuccess, @Nullable JSConsumer<JSString> onError,
+				@Nullable JSObject options) {
 
-			Map<String, ?> optionMap = options != null ? jsObjectToMap(options) : Map.of();
+			@Nullable JSConsumer<JSString> handleError = isNullOrUndefined(onError) ? null : onError;
+			Map<String, ?> optionMap = isNullOrUndefined(options) ? Map.of() : jsObjectToMap(options);
 			List<String> filterIds = optionMap.get("filterIds") instanceof List<?> l
 					? l.stream().map(Object::toString).toList()
 					: List.of();
@@ -290,8 +292,8 @@ public class WebModule {
 					meshArray = sceneToMeshArray(scene, filterIds, o2wConfig);
 
 				} catch (Throwable e) {
-					if (onError != null) {
-						onError.accept(errorMessage(e));
+					if (handleError != null) {
+						handleError.accept(JSString.valueOf(errorMessage(e)));
 					}
 					return;
 				}
@@ -415,17 +417,21 @@ public class WebModule {
 	}
 
 	@JSExport
-	public static void loadO2WConfig(String uri, JSObject extraProperties,
-			JSConsumer<O2WConfig> onSuccess, @Nullable JSConsumer<String> onError) {
+	public static void loadO2WConfig(String uri, @Nullable JSObject extraProperties,
+			JSConsumer<O2WConfig> onSuccess, @Nullable JSConsumer<JSString> onError) {
 
-		JSConsumer<String> handleError = (onError != null) ? onError : System.err::println;
+		Consumer<String> handleError = isNullOrUndefined(onError)
+				? System.err::println
+				: message -> onError.accept(JSString.valueOf(message));
 
 		new Thread(() -> {
 
 			O2WConfig config;
 
 			try {
-				Map<String, ?> properties = jsObjectToMap(extraProperties);
+				Map<String, ?> properties = isNullOrUndefined(extraProperties)
+						? Map.of()
+						: configPropertiesToMap(extraProperties);
 				config = new O2WConfig(new org.osm2world.conversion.O2WConfig(properties, new URI(uri)));
 			} catch (Throwable e) {
 				handleError.accept(errorMessage(e));
@@ -464,21 +470,38 @@ public class WebModule {
 	@JSBody(params = {"value"}, script = "return Array.isArray(value);")
 	private static native boolean isArray(JSObject value);
 
+	/** whether a value from JavaScript is null or undefined (unlike a null check in Java, which misses undefined) */
+	@JSBody(params = {"value"}, script = "return value == null;")
+	private static native boolean isNullOrUndefined(@Nullable JSObject value);
+
 	private static Map<String, Object> jsObjectToMap(JSObject obj) {
 		Map<String, Object> map = new HashMap<>();
 		for (String key : getKeys(obj)) {
 			JSObject value = getProperty(obj, key);
 			if (isArray(value)) {
-				JSArray<JSObject> jsArray = value.cast();
-				List<?> list = new ArrayList<>();
+				@SuppressWarnings("unchecked")
+				JSArray<JSObject> jsArray = (JSArray<JSObject>) value;
+				List<JSObject> list = new ArrayList<>();
 				for (int i = 0; i < jsArray.getLength(); i++) {
-					list.add(jsArray.get(i).cast());
+					list.add(jsArray.get(i));
 				}
 				map.put(key, list);
-			} else if (value != null) {
+			} else if (!isNullOrUndefined(value)) {
 				map.put(key, value);
 			}
 		}
+		return map;
+	}
+
+	/**
+	 * converts configuration properties from JavaScript to a map.
+	 * Arrays become strings with semicolon-separated values, the format of lists in configuration files.
+	 */
+	private static Map<String, Object> configPropertiesToMap(JSObject obj) {
+		Map<String, Object> map = jsObjectToMap(obj);
+		map.replaceAll((key, value) -> value instanceof List<?> list
+				? String.join(";", list.stream().map(Object::toString).toList())
+				: value);
 		return map;
 	}
 
