@@ -7,9 +7,14 @@ import static org.osm2world.scene.material.TextureTestUtil.drawSingleColorTextur
 import org.junit.Test;
 import org.osm2world.scene.color.Color;
 import org.osm2world.test.JvmOnly;
+import org.osm2world.util.platform.image.ImageImplementationJvm;
 
-@JvmOnly("uses AWT")
+@JvmOnly("uses AWT and ImageImplementationJvm")
 public class ScaledOrmTextureTest {
+
+	static {
+		ImageImplementationJvm.register();
+	}
 
 	@Test
 	public void testFactorsOne() {

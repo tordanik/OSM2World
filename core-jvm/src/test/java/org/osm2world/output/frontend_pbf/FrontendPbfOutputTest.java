@@ -28,10 +28,15 @@ import org.osm2world.output.frontend_pbf.FrontendPbfOutput.SimpleBlock;
 import org.osm2world.output.frontend_pbf.FrontendPbfOutput.VectorBlock;
 import org.osm2world.scene.Scene;
 import org.osm2world.test.JvmOnly;
+import org.osm2world.util.platform.image.ImageImplementationJvm;
 import org.osm2world.util.test.TestWorldModule;
 
 @JvmOnly
 public class FrontendPbfOutputTest {
+
+	static {
+		ImageImplementationJvm.register();
+	}
 
 	void testBlock(Block<VectorXZ> block) {
 
