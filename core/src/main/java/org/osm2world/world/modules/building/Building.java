@@ -87,8 +87,7 @@ public class Building extends CachingProceduralWorldObject implements AreaWorldO
 			for (MapArea area : areas) {
 				forEach(area.getOverlaps(), (MapOverlap<?, ?> overlap) -> {
 					MapElement other = overlap.getOther(area);
-					if (other instanceof MapArea otherArea
-							&& other.getTags().containsKey("building:part")) {
+					if (other instanceof MapArea otherArea && hasBuildingPartTags(otherArea)) {
 
 						if (otherArea.getMemberships().stream().anyMatch(m -> "part".equals(m.getRole())
 								&& m.getRelation().getTags().contains("type", "building"))) {
