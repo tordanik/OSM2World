@@ -95,7 +95,7 @@ public class BuildingPart implements AreaWorldObject, ProceduralWorldObject {
 				&& ComplexRoof.hasComplexRoof(area)) {
 			roofShape = "complex";
 		} else {
-			if (roofShape == null) { roofShape = tags.getValue("building:roof:shape"); }
+			if (roofShape == null && !config.strictMode()) { roofShape = tags.getValue("building:roof:shape"); }
 			if (roofShape == null) { roofShape = defaults.roofShape; }
 		}
 
@@ -679,6 +679,11 @@ public class BuildingPart implements AreaWorldObject, ProceduralWorldObject {
 	@Override
 	public String toString() {
 		return this.getClass().getSimpleName() + "(" + area + ")";
+	}
+
+	public static boolean hasBuildingPartTags(MapRelationElement element) {
+		String buildingPartValue = element.getTags().getValue("building:part");
+		return buildingPartValue != null && !"no".equals(buildingPartValue);
 	}
 
 	public static BuildingPart create(Building building, MapArea area, O2WConfig config) {

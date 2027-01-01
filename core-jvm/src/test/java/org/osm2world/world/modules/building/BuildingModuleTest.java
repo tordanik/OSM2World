@@ -9,6 +9,7 @@ import java.util.*;
 
 import org.junit.Test;
 import org.osm2world.O2WConverter;
+import org.osm2world.conversion.O2WConfig;
 import org.osm2world.map_data.creation.MapDataBuilder;
 import org.osm2world.map_data.data.*;
 import org.osm2world.osm.creation.OSMFileReader;
@@ -150,6 +151,52 @@ public class BuildingModuleTest {
 				DefaultMaterials.ROOF_DEFAULT.defaultAppearance().equals(it.asMesh().material)));
 
 		assertFalse(scene.getMeshes().isEmpty());
+
+	}
+
+	@Test
+	public void testIncompletePartCoverage() throws IOException {
+
+		for (boolean strictMode : List.of(true, false)) {
+
+			var builder = new MapDataBuilder();
+
+			List<MapNode> nodes = List.of(
+					builder.createNode(0, 0),
+					builder.createNode(5, 0),
+					builder.createNode(10, 0),
+					builder.createNode(10, 4),
+					builder.createNode(5, 4),
+					builder.createNode(0, 4)
+			);
+
+			MapArea buildingArea = builder.createWayArea(nodes,
+					TagSet.of("building", "yes"));
+			MapArea partLeft = builder.createWayArea(
+					List.of(nodes.get(0), nodes.get(1), nodes.get(4), nodes.get(5)),
+					TagSet.of("building:part", "yes", "building:levels", "1"));
+
+			MapData mapData = builder.build();
+
+			var o2w = new O2WConverter();
+			o2w.setConfig(new O2WConfig(Map.of("strictMode", Boolean.toString(strictMode))));
+			o2w.convert(mapData, null);
+
+			assertTrue(partLeft.getPrimaryRepresentation() instanceof BuildingPart);
+
+			Optional<Building> building = buildingArea.getRepresentations().stream()
+					.filter(it -> it instanceof Building)
+					.map(it -> (Building)it)
+					.findFirst();
+			assertTrue(building.isPresent());
+
+			if (strictMode) {
+				assertEquals(1, building.get().getParts().size());
+			} else {
+				assertEquals(2, building.get().getParts().size());
+			}
+
+		}
 
 	}
 

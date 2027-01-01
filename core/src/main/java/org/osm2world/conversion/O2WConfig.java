@@ -560,6 +560,15 @@ public class O2WConfig {
 	}
 
 	/**
+	 * Enables "strict mode", where OSM2World sticks more closely to documented OSM tagging standards
+	 * and avoids some heuristics that work around common mapping errors.
+	 * This is intended for scenarios where OSM2World is used to provide direct mapping feedback, e.g. in editor tools.
+	 */
+	public boolean strictMode() {
+		return getBoolean("strictMode", false);
+	}
+
+	/**
 	 * The algorithm to use for interpolating terrain elevation between sites of known elevation
 	 *
 	 * @return a function to create an instance of the algorithm

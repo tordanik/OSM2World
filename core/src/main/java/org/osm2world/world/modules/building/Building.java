@@ -6,11 +6,13 @@ import static org.osm2world.map_elevation.data.GroundState.ON;
 import static org.osm2world.math.algorithms.CAGUtil.subtractPolygons;
 import static org.osm2world.math.algorithms.GeometryUtil.roughlyContains;
 import static org.osm2world.util.FaultTolerantIterationUtil.forEach;
+import static org.osm2world.world.modules.building.BuildingPart.hasBuildingPartTags;
 
 import java.util.*;
 
 import javax.annotation.Nullable;
 
+import org.osm2world.conversion.ConversionLog;
 import org.osm2world.conversion.O2WConfig;
 import org.osm2world.map_data.data.*;
 import org.osm2world.map_data.data.MapRelation.Membership;
@@ -62,11 +64,15 @@ public class Building extends CachingProceduralWorldObject implements AreaWorldO
 
 			/* find building parts based on the relation */
 
-			for (Membership membership : buildingRelation.get().getMembers()) {
-				if ("part".equals(membership.getRole())) {
-					if (membership.getElement() instanceof MapArea area) {
+			for (Membership member : buildingRelation.get().getMembers()) {
+				if ("part".equals(member.getRole())) {
+					if (!hasBuildingPartTags(member.getElement())) {
+						ConversionLog.warn("'part' member isn't tagged as building part", member.getElement());
+						if (config.strictMode()) continue;
+					}
+					if (member.getElement() instanceof MapArea area) {
 						parts.add(BuildingPart.create(this, area, config));
-					} else if (membership.getElement() instanceof MapMultipolygonRelation mpRelation) {
+					} else if (member.getElement() instanceof MapMultipolygonRelation mpRelation) {
 						for (MapArea area : mpRelation.getAreas()) {
 							parts.add(BuildingPart.create(this, area, config));
 						}
@@ -103,19 +109,22 @@ public class Building extends CachingProceduralWorldObject implements AreaWorldO
 
 		boolean useBuildingAsPart = parts.isEmpty();
 
-		String buildingPartValue = element.getTags().getValue("building:part");
-		if (buildingPartValue != null && !"no".equals(buildingPartValue)) {
-			// building is also tagged as a building part (non-standard mapping)
-			useBuildingAsPart = true;
-		}
+		if (!config.strictMode()) {
 
-		if (element instanceof MapArea area
-				&& parts.stream().mapToDouble(p -> p.area.getPolygon().getArea()).sum() < 0.9 * area.getPolygon().getArea()) {
-			var remainder = subtractPolygons(area.getPolygon(), parts.stream().map(p -> p.area.getPolygon()).toList());
-			if (remainder.stream().mapToDouble(PolygonShapeXZ::getArea).sum() > 0.1 * area.getPolygon().getArea()) {
-				// less than 90% of the building polygon is covered by building parts (non-standard mapping)
+			if (hasBuildingPartTags(element)) {
+				// building is also tagged as a building part (non-standard mapping)
 				useBuildingAsPart = true;
 			}
+
+			if (element instanceof MapArea area
+					&& parts.stream().mapToDouble(p -> p.area.getPolygon().getArea()).sum() < 0.9 * area.getPolygon().getArea()) {
+				var remainder = subtractPolygons(area.getPolygon(), parts.stream().map(p -> p.area.getPolygon()).toList());
+				if (remainder.stream().mapToDouble(PolygonShapeXZ::getArea).sum() > 0.1 * area.getPolygon().getArea()) {
+					// less than 90% of the building polygon is covered by building parts (non-standard mapping)
+					useBuildingAsPart = true;
+				}
+			}
+
 		}
 
 		if (useBuildingAsPart) {
